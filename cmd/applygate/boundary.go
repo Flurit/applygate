@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Flurit/applygate/internal/config"
+	"github.com/Flurit/applygate/internal/hostinstall"
 )
 
 // applygate doctor --boundary says which assurance level this machine
@@ -86,10 +87,10 @@ func evalBoundaryWith(cfg *config.Config, audit bool) *boundaryResult {
 		r.addStep(1, "not verified", stepManagedInstall, "", "no managed install: the agent's user can change the hook, the config and the binary (sudo applygate install --managed --exclusive, docs/managed.md)")
 	} else {
 		bad := 0
-		doctorManaged(func(ok bool, f string, a ...any) {
+		hostinstall.DoctorManaged(func(ok bool, f string, a ...any) {
 			if !ok {
 				bad++
-				// f is one of doctorManaged's own format strings.
+				// f is one of hostinstall.DoctorManaged's own format strings.
 				if strings.Contains(f, "can be replaced by your user") {
 					r.addStep(1, "FAIL", stepAgentCLI, fmt.Sprint(a[0]), f, a...)
 				} else {

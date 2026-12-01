@@ -1,4 +1,4 @@
-package main
+package hostinstall
 
 import (
 	"bufio"
