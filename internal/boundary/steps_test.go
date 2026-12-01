@@ -1,4 +1,4 @@
-package main
+package boundary
 
 import (
 	"bytes"
@@ -250,7 +250,7 @@ func (e errString) Error() string { return string(e) }
 func TestDoctorBoundaryPrintsTheStepsToL2(t *testing.T) {
 	boundaryHome(t, "version: 1\n")
 	var out, errb bytes.Buffer
-	if rc := cmdDoctorBoundary(nil, &out, &errb); rc != 0 {
+	if rc := Doctor(nil, &out, &errb); rc != 0 {
 		t.Fatalf("rc %d: %s", rc, errb.String())
 	}
 	got := out.String()
@@ -283,7 +283,7 @@ func TestDoctorBoundaryPrintsTheStepsToL2(t *testing.T) {
 func TestDoctorBoundaryStepsFollowTheRequiredLevel(t *testing.T) {
 	boundaryHome(t, "version: 1\nboundary:\n  require: L3\n")
 	var out, errb bytes.Buffer
-	if rc := cmdDoctorBoundary(nil, &out, &errb); rc != 1 {
+	if rc := Doctor(nil, &out, &errb); rc != 1 {
 		t.Fatalf("rc %d, want 1 (the exit code is the level's, not the steps')", rc)
 	}
 	got := out.String()
@@ -299,7 +299,7 @@ func TestDoctorBoundaryStepsFollowTheRequiredLevel(t *testing.T) {
 	// L1 asked for: no credential steps.
 	boundaryHome(t, "version: 1\nboundary:\n  require: L1\n")
 	out.Reset()
-	cmdDoctorBoundary(nil, &out, &errb)
+	Doctor(nil, &out, &errb)
 	if s := out.String(); !strings.Contains(s, "Steps to L1") || strings.Contains(s, "who applies") || strings.Contains(s, "agent holds no credential") {
 		t.Errorf("require L1:\n%s", s)
 	}
@@ -307,7 +307,7 @@ func TestDoctorBoundaryStepsFollowTheRequiredLevel(t *testing.T) {
 	// Nothing to say about L0.
 	boundaryHome(t, "version: 1\nboundary:\n  require: L0\n")
 	out.Reset()
-	cmdDoctorBoundary(nil, &out, &errb)
+	Doctor(nil, &out, &errb)
 	if strings.Contains(out.String(), "Steps to") {
 		t.Errorf("require L0 printed steps:\n%s", out.String())
 	}
@@ -323,7 +323,7 @@ func TestDoctorBoundaryNamesTheReadableCredentialFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
-	cmdDoctorBoundary(nil, &out, &errb)
+	Doctor(nil, &out, &errb)
 	got := out.String()
 	if !strings.Contains(got, "Keep your own sessions out of the agent's reach: ~/.kube/config") || !strings.Contains(got, "so L2 is not reached") {
 		t.Errorf("the readable file is not named in the steps:\n%s", got)

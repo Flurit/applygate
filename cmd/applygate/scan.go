@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Flurit/applygate/internal/boundary"
 	"github.com/Flurit/applygate/internal/config"
 	"github.com/Flurit/applygate/internal/decisionlog"
 	"github.com/Flurit/applygate/internal/hook"
@@ -161,15 +162,7 @@ func exposure(audit bool) *scan.Exposure {
 	if err != nil {
 		return &scan.Exposure{Error: "config: " + err.Error()}
 	}
-	r := evalBoundaryWith(cfg, audit)
-	x := &scan.Exposure{Audited: r.audited, Level: r.reached, CredsOK: r.credsOK, CredsFail: r.credsFail, CredsUnchecked: r.credsUnchecked, CredsUnplaced: r.credsUnplaced,
-		Steps: nextSteps(r, stepTarget(cfg.Boundary.Require))}
-	for _, c := range r.checks {
-		if c.level > 0 {
-			x.Checks = append(x.Checks, scan.Check{Level: c.level, Status: c.status, Text: c.text})
-		}
-	}
-	return x
+	return boundary.Exposure(cfg, audit)
 }
 
 type bySeq struct {
