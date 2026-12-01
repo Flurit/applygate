@@ -1,5 +1,13 @@
 # applygate as a Claude Code plugin
 
+Before Claude Code runs a Terraform, OpenTofu, Terragrunt, aws, gcloud, az, kubectl or helm command, applygate checks it and answers allow, ask or block, with a reason Claude can act on. It reads commands the way the shell does (variables, `bash -c`, `eval`, scripts, base64 payloads), and for `terraform apply` of a saved plan it reads the plan for destroyed or replaced databases and other stateful resources. Fixed rules decide, with no model involved by default, and the check itself makes no network calls. It is not a sandbox: what it does not protect against is in [docs/limits.md](../../docs/limits.md).
+
+**What happens after you install it.** Unless your user config (`~/.config/applygate/config.yaml`) says `mode: observe`, the plugin enforces from the first session; it does not start in observe mode the way `applygate init` does. In a repository with no `.applygate.yaml`, every directory counts as production: `terraform plan` and read-only cloud commands run, while an apply without a saved plan, a destroy, state changes and cloud deletes are blocked. To map your environments, or to watch before blocking, see the quick start in the [main README](../../README.md#quick-start).
+
+**What it runs, reads and fetches.** The hooks run the `applygate` binary: the one on your PATH, or the release this plugin pins, downloaded once from GitHub and checked against the sha256 committed here (details below). Each decision is written to a local log, `~/.local/state/applygate/decisions.jsonl` (mode 0600, keys, tokens and passwords redacted, rotated at 64 MiB). Nothing leaves your machine.
+
+## Setting it up
+
 This directory is a Claude Code plugin that registers the applygate PreToolUse hook. A `.applygate.yaml` in the repository tells it which directories are which environment (`applygate init --no-hooks`, or write one by hand: [docs/config.md](../../docs/config.md)). Without one the defaults apply: enforce mode, strict, so every directory is judged as protected.
 
 Try it for one session:
