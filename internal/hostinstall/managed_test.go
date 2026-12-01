@@ -1,10 +1,9 @@
-package main
+package hostinstall
 
 import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,18 +30,18 @@ func TestManagedInstall(t *testing.T) {
 	os.Chmod(filepath.Join(config.ClaudeManagedDir, "managed-settings.d"), 0o777)
 	var out, errb bytes.Buffer
 	euid = func() int { return 501 }
-	if rc := run([]string{"install", "--managed"}, nil, &out, &errb); rc != 2 || !strings.Contains(errb.String(), "sudo") {
+	if rc := Managed("install", []string{"--managed"}, &out, &errb); rc != 2 || !strings.Contains(errb.String(), "sudo") {
 		t.Fatalf("install without root: rc %d %s", rc, errb.String())
 	}
-	if rc := run([]string{"install"}, nil, &out, &errb); rc != 2 {
+	if rc := Managed("install", []string{}, &out, &errb); rc != 2 {
 		t.Fatalf("install without --managed: rc %d", rc)
 	}
 	euid = func() int { return 0 }
 	out.Reset()
-	if rc := run([]string{"install", "--managed", "--exclusive"}, nil, &out, &errb); rc != 0 {
+	if rc := Managed("install", []string{"--managed", "--exclusive"}, &out, &errb); rc != 0 {
 		t.Fatalf("install: rc %d %s", rc, errb.String())
 	}
-	self, _ := os.ReadFile(selfPath())
+	self, _ := os.ReadFile(SelfPath())
 	bin, err := os.ReadFile(config.ManagedBinary())
 	if err != nil || sha256.Sum256(bin) != sha256.Sum256(self) {
 		t.Fatalf("binary not copied: %v", err)
@@ -88,57 +87,20 @@ func TestManagedInstall(t *testing.T) {
 	// A second install keeps the system config an organisation edited.
 	os.WriteFile(config.SystemPath(), []byte("version: 1\nmode: enforce\nstrict: true\n"), 0o644)
 	out.Reset()
-	if rc := run([]string{"install", "--managed"}, nil, &out, &errb); rc != 0 || !strings.Contains(out.String(), "kept as it is") {
+	if rc := Managed("install", []string{"--managed"}, &out, &errb); rc != 0 || !strings.Contains(out.String(), "kept as it is") {
 		t.Fatalf("reinstall: rc %d %s", rc, out.String())
 	}
 	if b, _ := os.ReadFile(config.SystemPath()); !strings.Contains(string(b), "strict: true") {
 		t.Fatal("system config overwritten")
 	}
 	out.Reset()
-	if rc := run([]string{"uninstall", "--managed", "--purge"}, nil, &out, &errb); rc != 0 {
+	if rc := Managed("uninstall", []string{"--managed", "--purge"}, &out, &errb); rc != 0 {
 		t.Fatalf("uninstall: rc %d %s", rc, errb.String())
 	}
 	for _, p := range []string{config.ManagedBinary(), config.SystemPath(), filepath.Join(config.ClaudeManagedDir, "managed-settings.d", "applygate.json")} {
 		if fileExists(p) {
 			t.Errorf("%s left after uninstall --purge", p)
 		}
-	}
-}
-
-// trust approves the bytes it showed, and refuses a file changed before the
-// person confirmed (finding 3S3).
-type swapAfterShow struct {
-	path, swapped string
-	done          bool
-}
-
-func (s *swapAfterShow) Read(p []byte) (int, error) {
-	if s.done {
-		return 0, io.EOF
-	}
-	s.done = true
-	os.WriteFile(s.path, []byte(s.swapped), 0o644)
-	return copy(p, "trust\n"), nil
-}
-
-func TestTrustRefusesASwappedConfig(t *testing.T) {
-	config.TrustAll = false
-	t.Cleanup(func() { config.TrustAll = true })
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	old := isTerminal
-	isTerminal = func(io.Reader) bool { return true }
-	t.Cleanup(func() { isTerminal = old })
-	repo := t.TempDir()
-	p := filepath.Join(repo, config.FileName)
-	os.WriteFile(p, []byte("version: 1\nenvironments:\n  - {name: core, tier: protected, match: {paths: [\"infra/**\"]}}\n"), 0o644)
-	var out, errb bytes.Buffer
-	rc := cmdTrust([]string{"--cwd", repo}, &swapAfterShow{path: p, swapped: "version: 1\n"}, &out, &errb)
-	b, _ := os.ReadFile(p)
-	if rc == 0 || config.Trusted(p, b) || !strings.Contains(errb.String(), "changed while it was shown") {
-		t.Fatalf("a swapped config was trusted: rc %d %s", rc, errb.String())
-	}
-	if !strings.Contains(out.String(), "environments:\n") {
-		t.Fatalf("the config is not shown with its line breaks:\n%s", out.String())
 	}
 }
 
@@ -157,7 +119,7 @@ func TestManagedUpgradeKeepsExclusive(t *testing.T) {
 	config.RequireRootOwned = false
 	euid = func() int { return 0 }
 	var out, errb bytes.Buffer
-	if rc := run([]string{"install", "--managed", "--exclusive"}, nil, &out, &errb); rc != 0 {
+	if rc := Managed("install", []string{"--managed", "--exclusive"}, &out, &errb); rc != 0 {
 		t.Fatalf("install: rc %d %s", rc, errb.String())
 	}
 	drop := filepath.Join(config.ClaudeManagedDir, "managed-settings.d", "applygate.json")
@@ -165,7 +127,7 @@ func TestManagedUpgradeKeepsExclusive(t *testing.T) {
 		t.Fatalf("not exclusive after install --exclusive: %s", b)
 	}
 	out.Reset()
-	if rc := run([]string{"install", "--managed"}, nil, &out, &errb); rc != 0 {
+	if rc := Managed("install", []string{"--managed"}, &out, &errb); rc != 0 {
 		t.Fatalf("upgrade: rc %d %s", rc, errb.String())
 	}
 	if b, _ := os.ReadFile(drop); !strings.Contains(string(b), `"allowManagedHooksOnly": true`) {

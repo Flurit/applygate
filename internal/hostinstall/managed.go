@@ -1,4 +1,4 @@
-package main
+package hostinstall
 
 import (
 	"bytes"
@@ -29,9 +29,9 @@ mode: enforce
 approvals: false
 `
 
-// cmdManaged installs or removes the managed install: a guard the agent's
+// Managed installs or removes the managed install: a guard the agent's
 // user cannot change, because root owns every part of it (docs/managed.md).
-func cmdManaged(verb string, args []string, stdout, stderr io.Writer) int {
+func Managed(verb string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(verb, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	managed := fs.Bool("managed", false, "the root-owned install (the only kind this command makes)")
@@ -49,7 +49,7 @@ func cmdManaged(verb string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if euid() != 0 {
-		fmt.Fprintf(stderr, "applygate: the managed install writes root-owned files: run /usr/bin/sudo with this binary's full path: /usr/bin/sudo %s %s --managed\n", selfPath(), verb)
+		fmt.Fprintf(stderr, "applygate: the managed install writes root-owned files: run /usr/bin/sudo with this binary's full path: /usr/bin/sudo %s %s --managed\n", SelfPath(), verb)
 		return 2
 	}
 	if verb == "uninstall" {
@@ -65,7 +65,7 @@ func managedInstall(exclusive bool, stdout, stderr io.Writer) int {
 	}
 	// 1. The binary, copied from the running one.
 	bin := config.ManagedBinary()
-	src := selfPath()
+	src := SelfPath()
 	b, err := os.ReadFile(src)
 	if err != nil {
 		return fail(err)
@@ -234,8 +234,8 @@ func writeRootFile(path string, b []byte, mode os.FileMode) error {
 	return os.Chmod(path, mode)
 }
 
-// doctorManaged reports the managed install's state.
-func doctorManaged(say func(bool, string, ...any)) {
+// DoctorManaged reports the managed install's state.
+func DoctorManaged(say func(bool, string, ...any)) {
 	if !config.Managed() {
 		say(true, "no managed install: an agent with your shell can change what you can (docs/managed.md)")
 		return
@@ -251,7 +251,7 @@ func doctorManaged(say func(bool, string, ...any)) {
 	check("system config", config.SystemPath())
 	bin := config.ManagedBinary()
 	check("binary", bin)
-	if self := selfPath(); self != bin {
+	if self := SelfPath(); self != bin {
 		say(false, "this is %s, not the managed binary the managed hooks run (%s)", self, bin)
 	}
 	if config.ClaudeManagedDir != "" {

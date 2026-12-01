@@ -1,4 +1,4 @@
-package main
+package hostinstall
 
 import (
 	"bytes"
@@ -151,7 +151,7 @@ func specFor(agent string) (installSpec, bool) {
 	return installSpec{}, false
 }
 
-func settingsPath(agent, scope string) (string, error) {
+func SettingsPath(agent, scope string) (string, error) {
 	s, ok := specFor(agent)
 	if ok {
 		switch scope {
@@ -277,7 +277,7 @@ func hookEntry(verb, agent, scope string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "unsupported agent %q (supported: %s)\n", agent, strings.Join(hook.Agents, ", "))
 		return 2
 	}
-	path, err := settingsPath(agent, scope)
+	path, err := SettingsPath(agent, scope)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
@@ -320,7 +320,7 @@ func hookEntry(verb, agent, scope string, stdout, stderr io.Writer) int {
 		}
 	}
 	if verb == "install" {
-		for event, e := range spec.entries(fmt.Sprintf("%q hook %s", selfPath(), agent)) {
+		for event, e := range spec.entries(fmt.Sprintf("%q hook %s", SelfPath(), agent)) {
 			list, _ := hooks[event].([]any)
 			hooks[event] = append(list, e)
 		}
@@ -395,12 +395,12 @@ func scriptEntry(verb string, spec installSpec, path string, stdout, stderr io.W
 		return 0
 	}
 	if exists && !ours {
-		fmt.Fprintf(stderr, "%s exists and was not written by applygate; not overwriting. Add a call to %q hook %s to it by hand, or move it aside and run install again\n", path, selfPath(), spec.agent)
+		fmt.Fprintf(stderr, "%s exists and was not written by applygate; not overwriting. Add a call to %q hook %s to it by hand, or move it aside and run install again\n", path, SelfPath(), spec.agent)
 		return 1
 	}
-	content, mode := opencodePluginFor(selfPath()), os.FileMode(0o644)
+	content, mode := opencodePluginFor(SelfPath()), os.FileMode(0o644)
 	if spec.kind == "cline" {
-		content, mode = clineScriptFor(selfPath()), 0o755
+		content, mode = clineScriptFor(SelfPath()), 0o755
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		fmt.Fprintln(stderr, err)
