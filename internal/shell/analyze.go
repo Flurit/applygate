@@ -100,6 +100,11 @@ type Invocation struct {
 	// for a standalone terraform (the backstop for unrecognized programs) is
 	// not followed.
 	Followed bool
+	// ArchiveWritten is set on an extraction (tar -x, unzip, 7z x) whose
+	// archive an earlier step of the same command writes, or may write
+	// through a path the analysis cannot resolve: what is on disk now is
+	// not what it unpacks.
+	ArchiveWritten bool
 }
 
 // Name returns the resolved program name ("" when unresolved).

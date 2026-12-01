@@ -166,6 +166,8 @@ func stateWrites(base Action, name string, args []shell.Word, dir string, opt Op
 			}
 			return out
 		}
+		// No state file in the way: an archive may still bring one.
+		return archiveStateWrites(base, name, args, dir, opt)
 	}
 	if len(targets) == 0 {
 		return nil
