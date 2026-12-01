@@ -24,6 +24,7 @@ internal/plangate/    plan JSON rules; AWS resource lists in rules/aws.json (dat
 internal/policy/      verdict table and Decide()
 internal/hook/        agent adapters, host capability table, error behavior
 internal/hostinstall/ writing and reading the hook of each agent (hook install, init, the managed install, the doctor's hook checks)
+internal/boundary/    the boundary report: assurance levels, the credential audit, the steps between levels
 internal/mcpmap/      MCP tool table (rules.json, data): known tools translated into commands
 internal/judge/       opt-in model judge: filter, prompt, backends, cache
 internal/guard/       guard paths: canonical names, case folding, globs

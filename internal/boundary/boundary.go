@@ -1,4 +1,4 @@
-package main
+package boundary
 
 import (
 	"encoding/json"
@@ -28,7 +28,9 @@ import (
 
 var assuranceLevels = []string{"L0", "L1", "L2", "L3"}
 
-func levelNum(l string) int {
+// Level is the number of an assurance level named L0 to L3, or -1 for any
+// other text.
+func Level(l string) int {
 	for i, n := range assuranceLevels {
 		if strings.EqualFold(l, n) {
 			return i
@@ -259,7 +261,9 @@ func sandboxState() (string, string) {
 	return "none", "no host sandbox found in Claude Code's managed settings; Codex sandbox modes are not checked"
 }
 
-func cmdDoctorBoundary(args []string, stdout, stderr io.Writer) int {
+// Doctor is applygate doctor --boundary: it prints the level this machine
+// reaches and the checks behind it, and returns the exit code.
+func Doctor(args []string, stdout, stderr io.Writer) int {
 	wd, _ := os.Getwd()
 	cfg, err := config.Load(config.UserPath(), wd)
 	if err != nil {
@@ -279,7 +283,7 @@ func cmdDoctorBoundary(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 	}
-	if require != "" && levelNum(require) < 0 {
+	if require != "" && Level(require) < 0 {
 		fmt.Fprintf(stderr, "applygate: assurance level %q is not one of L0, L1, L2, L3\n", require)
 		return 2
 	}
@@ -304,7 +308,7 @@ func cmdDoctorBoundary(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout)
 		s.Render(stdout, "", home)
 	}
-	if require != "" && r.reached < levelNum(require) {
+	if require != "" && r.reached < Level(require) {
 		fmt.Fprintf(stdout, "\nRequired level %s not reached.\n", strings.ToUpper(require))
 		return 1
 	}

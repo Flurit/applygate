@@ -1,4 +1,4 @@
-package main
+package boundary
 
 import (
 	"bytes"
@@ -90,7 +90,9 @@ func (f credsFinding) unchecked() bool {
 	return f.level == "WARN" && (strings.Contains(f.text, "not checked") || strings.Contains(f.text, "not audited"))
 }
 
-func cmdDoctorCreds(stdout, stderr io.Writer) int {
+// DoctorCreds is applygate doctor --creds: it audits the credentials of this
+// environment and returns the exit code.
+func DoctorCreds(stdout, stderr io.Writer) int {
 	wd, _ := os.Getwd()
 	cfg, err := config.Load(config.UserPath(), wd)
 	if err != nil {

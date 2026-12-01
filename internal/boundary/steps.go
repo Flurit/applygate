@@ -1,4 +1,4 @@
-package main
+package boundary
 
 import (
 	"fmt"
@@ -146,7 +146,7 @@ func stepTarget(require string) int {
 	if require == "" {
 		return 2
 	}
-	return max(levelNum(require), 0)
+	return max(Level(require), 0)
 }
 
 // nextSteps is what a person does to reach target, from the checks that are

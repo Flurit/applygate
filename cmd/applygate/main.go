@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Flurit/applygate/harness"
+	"github.com/Flurit/applygate/internal/boundary"
 	"github.com/Flurit/applygate/internal/classify"
 	"github.com/Flurit/applygate/internal/config"
 	"github.com/Flurit/applygate/internal/decisionlog"
@@ -119,10 +120,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return cmdInit(args[1:], stdout, stderr)
 	case "doctor":
 		if len(args) > 1 && args[1] == "--creds" {
-			return cmdDoctorCreds(stdout, stderr)
+			return boundary.DoctorCreds(stdout, stderr)
 		}
 		if len(args) > 1 && args[1] == "--boundary" {
-			return cmdDoctorBoundary(args[2:], stdout, stderr)
+			return boundary.Doctor(args[2:], stdout, stderr)
 		}
 		return cmdDoctor(stdout, stderr)
 	case "telemetry":
@@ -736,7 +737,7 @@ func cmdDoctor(stdout, stderr io.Writer) int {
 	if cfg != nil {
 		doctorJudge(cfg, say, stdout)
 		if cfg.Boundary.Require != "" {
-			if levelNum(cfg.Boundary.Require) < 0 {
+			if boundary.Level(cfg.Boundary.Require) < 0 {
 				say(false, "boundary.require %q is not one of L0, L1, L2, L3", cfg.Boundary.Require)
 			} else {
 				fmt.Fprintf(stdout, "     boundary: %s required; run applygate doctor --boundary to check it (docs/boundary.md)\n", strings.ToUpper(cfg.Boundary.Require))

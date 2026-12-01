@@ -1,4 +1,4 @@
-package main
+package boundary
 
 import (
 	"bytes"
@@ -51,7 +51,7 @@ func boundaryHome(t *testing.T, userConfig string) {
 func TestDoctorBoundaryWithoutAnyBoundaryIsL0(t *testing.T) {
 	boundaryHome(t, "version: 1\n")
 	var out, errb bytes.Buffer
-	if rc := cmdDoctorBoundary(nil, &out, &errb); rc != 0 {
+	if rc := Doctor(nil, &out, &errb); rc != 0 {
 		t.Fatalf("no requirement, rc %d: %s %s", rc, out.String(), errb.String())
 	}
 	for _, want := range []string{"Assurance level reached: L0", "no managed install", "nothing shows the agent's credentials cannot change production"} {
@@ -64,17 +64,17 @@ func TestDoctorBoundaryWithoutAnyBoundaryIsL0(t *testing.T) {
 func TestDoctorBoundaryRequireExitsBelowTheLevel(t *testing.T) {
 	boundaryHome(t, "version: 1\nboundary:\n  require: L1\n")
 	var out, errb bytes.Buffer
-	if rc := cmdDoctorBoundary(nil, &out, &errb); rc != 1 || !strings.Contains(out.String(), "Required level L1 not reached") {
+	if rc := Doctor(nil, &out, &errb); rc != 1 || !strings.Contains(out.String(), "Required level L1 not reached") {
 		t.Fatalf("rc %d, want 1:\n%s", rc, out.String())
 	}
 	out.Reset()
-	if rc := cmdDoctorBoundary([]string{"--require", "L0"}, &out, &errb); rc != 0 {
+	if rc := Doctor([]string{"--require", "L0"}, &out, &errb); rc != 0 {
 		t.Fatalf("--require L0 must pass, rc %d", rc)
 	}
-	if rc := cmdDoctorBoundary([]string{"--require", "L9"}, &out, &errb); rc != 2 {
+	if rc := Doctor([]string{"--require", "L9"}, &out, &errb); rc != 2 {
 		t.Fatalf("a bad level is a usage error, rc %d", rc)
 	}
-	if rc := cmdDoctorBoundary([]string{"--bogus"}, &out, &errb); rc != 2 {
+	if rc := Doctor([]string{"--bogus"}, &out, &errb); rc != 2 {
 		t.Fatalf("an unknown option is a usage error, rc %d", rc)
 	}
 }
@@ -82,7 +82,7 @@ func TestDoctorBoundaryRequireExitsBelowTheLevel(t *testing.T) {
 func TestDoctorBoundaryAttestation(t *testing.T) {
 	boundaryHome(t, "version: 1\nboundary:\n  attest: [ci_apply, state_guards, made_up]\n")
 	var out, errb bytes.Buffer
-	cmdDoctorBoundary(nil, &out, &errb)
+	Doctor(nil, &out, &errb)
 	s := out.String()
 	for _, want := range []string{"attested     ci_apply", "attested     state_guards", `"made_up", which is not one of`} {
 		if !strings.Contains(s, want) {

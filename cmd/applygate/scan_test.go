@@ -11,6 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Flurit/applygate/internal/boundary"
+	"github.com/Flurit/applygate/internal/boundary/boundarytest"
 )
 
 // scanHome builds a home directory with one Claude Code session and one
@@ -159,16 +162,15 @@ func TestScanJSONDirAndWindow(t *testing.T) {
 // noCloud fails the test when anything asks a cloud CLI.
 func noCloud(t *testing.T) {
 	t.Helper()
-	old, oldHTTP := runCLI, gcpTestPermissions
-	runCLI = func(_ context.Context, bin string, args ...string) ([]byte, error) {
-		t.Errorf("scan ran %s %s", bin, strings.Join(args, " "))
-		return nil, errors.New("not allowed in this test")
-	}
-	gcpTestPermissions = func(context.Context, string, string, []string) ([]string, error) {
-		t.Error("scan asked Google Cloud")
-		return nil, errors.New("not allowed in this test")
-	}
-	t.Cleanup(func() { runCLI, gcpTestPermissions = old, oldHTTP })
+	t.Cleanup(boundary.ReplaceCloud(
+		func(_ context.Context, bin string, args ...string) ([]byte, error) {
+			t.Errorf("scan ran %s %s", bin, strings.Join(args, " "))
+			return nil, errors.New("not allowed in this test")
+		},
+		func(context.Context, string, string, []string) ([]string, error) {
+			t.Error("scan asked Google Cloud")
+			return nil, errors.New("not allowed in this test")
+		}))
 }
 
 func TestScanOpensWithWhatAgentsCanReachAndAsksNoCloud(t *testing.T) {
@@ -218,9 +220,7 @@ func TestScanBoundaryAuditsTheCredentials(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	old, oldHTTP := runCLI, gcpTestPermissions
-	runCLI, gcpTestPermissions = fakeCloud(t), fakeGCPPermissions(t)
-	defer func() { runCLI, gcpTestPermissions = old, oldHTTP }()
+	defer boundary.ReplaceCloud(boundarytest.Cloud(t), boundarytest.GCPPermissions(t))()
 	t.Setenv("AWS_PROFILE", "")
 	t.Setenv("AWS_ACCESS_KEY_ID", "")
 	var out, errb bytes.Buffer
