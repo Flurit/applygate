@@ -96,6 +96,12 @@ func (a *analyzer) call0(args []Word, redirs []Redir, cmdSt, st *state, via []st
 		a.unbounded(st, via, joinWords(args), "nesting deeper than the analyzer follows")
 		return
 	}
+	// Whether an earlier step writes the archive this call extracts, read
+	// before noteWrites records the call's own writes.
+	archiveWritten := false
+	if ex, ok := Extracts(ProgName(args[0].Text), args[1:]); ok && args[0].Resolved && ex.Archive.Resolved && ex.Archive.Text != "-" {
+		archiveWritten = a.writtenUnknown || a.writtenAt(a.abs(cmdSt, ex.Archive.Text), false) != ""
+	}
 	record := func() {
 		inv := Invocation{
 			Args: args, Dir: cmdSt.dir, Approx: cmdSt.approx, Env: cmdSt.env(), Redirs: redirs, Via: append([]string(nil), via...),
@@ -103,6 +109,7 @@ func (a *analyzer) call0(args []Word, redirs []Redir, cmdSt, st *state, via []st
 		if in.present && in.known {
 			inv.Stdin = in.text
 		}
+		inv.ArchiveWritten = archiveWritten
 		a.res.Invocations = append(a.res.Invocations, inv)
 	}
 	if !args[0].Resolved {

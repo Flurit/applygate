@@ -3,6 +3,7 @@ package shell
 import (
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -526,18 +527,50 @@ func clusterHas(args []Word, c byte) bool {
 // carry =. Extraction writes under every -C directory, or here; creating,
 // appending or updating writes the -f archive.
 func tarWrites(args []Word) []written {
+	t := readTar(args)
+	var out []written
+	if t.extract {
+		if len(t.dirs) == 0 {
+			out = append(out, written{lit("."), wroteTree})
+		}
+		out = append(out, each(t.dirs, wroteTree)...)
+	}
+	if t.create {
+		for _, f := range t.files {
+			if f.Text != "-" {
+				out = append(out, written{f, wroteFile})
+			}
+		}
+	}
+	return out
+}
+
+// tarCall is what readTar reads from a tar command.
+type tarCall struct {
+	extract, create bool
+	dirs, files     []Word
+	strip           Word // the value of --strip-components
+	stripped        bool // --strip-components was given
+}
+
+// readTar parses a tar command's options as tarWrites describes.
+func readTar(args []Word) tarCall {
 	valued := "CfITXFKLbgNV"
 	longValued := toSet("--directory", "--file", "--files-from", "--exclude-from", "--transform", "--use-compress-program", "--to-command",
 		"--owner", "--group", "--mtime", "--sort", "--format", "--warning", "--exclude", "--strip-components", "--newer", "--after-date",
 		"--blocking-factor", "--record-size", "--listed-incremental", "--label", "--volno-file", "--info-script", "--new-volume-script", "--checkpoint-action")
 	var extract, create bool
 	var dirs, files []Word
+	var strip Word
+	stripped := false
 	take := func(opt string, v Word) {
 		switch opt {
 		case "C", "--directory":
 			dirs = append(dirs, v)
 		case "f", "--file":
 			files = append(files, v)
+		case "--strip-components":
+			strip, stripped = v, true
 		}
 	}
 	for i := 0; i < len(args); i++ {
@@ -588,21 +621,64 @@ func tarWrites(args []Word) []written {
 			}
 		}
 	}
-	var out []written
-	if extract {
-		if len(dirs) == 0 {
-			out = append(out, written{lit("."), wroteTree})
+	return tarCall{extract: extract, create: create, dirs: dirs, files: files, strip: strip, stripped: stripped}
+}
+
+// Extraction describes a call that unpacks an archive: the archive it reads
+// (a word that is not resolved, or "-", when it reads standard input or a
+// name the analysis cannot know), how many leading path parts each member
+// loses (tar --strip-components), and whether members land without their
+// directories (unzip -j, 7z e). ok is false when the call extracts nothing.
+// Where the members land is what Writes returns for the call.
+type Extraction struct {
+	Archive Word
+	Strip   int
+	Flat    bool
+}
+
+// Extracts reads an extraction by tar (bsdtar, gtar), unzip or 7z.
+func Extracts(name string, args []Word) (Extraction, bool) {
+	switch name {
+	case "tar", "bsdtar", "gtar":
+		t := readTar(args)
+		if !t.extract {
+			return Extraction{}, false
 		}
-		out = append(out, each(dirs, wroteTree)...)
-	}
-	if create {
-		for _, f := range files {
-			if f.Text != "-" {
-				out = append(out, written{f, wroteFile})
+		e := Extraction{Archive: Word{Text: "-", Resolved: true, Prefix: "-"}}
+		if len(t.files) > 0 {
+			e.Archive = t.files[len(t.files)-1]
+		}
+		if t.stripped {
+			n, err := strconv.Atoi(t.strip.Text)
+			if !t.strip.Resolved || err != nil || n < 0 {
+				// An unknown strip count: the members' landing places are unknown.
+				e.Archive = Word{Text: e.Archive.Text}
+			} else {
+				e.Strip = n
 			}
 		}
+		return e, true
+	case "unzip":
+		p := allowProgs["unzip"]
+		if p == nil || len(writesOf(name, args)) == 0 {
+			return Extraction{}, false
+		}
+		c, why := p.parse(name, args)
+		if why != "" {
+			c, _ = p.read(name, args, true)
+		}
+		if len(c.ops) == 0 {
+			return Extraction{}, false
+		}
+		return Extraction{Archive: c.ops[0], Flat: c.has("-j")}, true
+	case "7z", "7za", "7zz", "7zr":
+		ops := operands(args)
+		if len(ops) < 2 || !ops[0].Resolved || ops[0].Text != "x" && ops[0].Text != "e" {
+			return Extraction{}, false
+		}
+		return Extraction{Archive: ops[1], Flat: ops[0].Text == "e"}, true
 	}
-	return out
+	return Extraction{}, false
 }
 
 // findWrites: find removes what it finds under its starting points with

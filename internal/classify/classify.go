@@ -162,6 +162,10 @@ type Action struct {
 
 // Options configure classification.
 type Options struct {
+	// archiveWritten is the invocation's shell.Invocation.ArchiveWritten,
+	// set by invocation for the rules it calls.
+	archiveWritten bool
+
 	// ProtectedPaths are glob patterns for guard files (hook config, applygate
 	// config and log). Matching is on the cleaned absolute path.
 	ProtectedPaths []string
@@ -422,6 +426,7 @@ func words(inv shell.Invocation) []string {
 }
 
 func invocation(inv shell.Invocation, opt Options) []Action {
+	opt.archiveWritten = inv.ArchiveWritten
 	cmdText := strings.Join(words(inv), " ")
 	base := Action{Dir: inv.Dir, Env: inv.Env, Command: cmdText, Via: inv.Via, AnyDir: inv.Dir == "", ApproxDir: inv.Approx}
 	var out []Action
