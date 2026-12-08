@@ -145,7 +145,7 @@ applygate makes no network calls by default, and logs decisions locally with sec
 - [Install](docs/install.md): installer, Homebrew, Go, signature checks, the Claude Code plugin
 - [Configuration](docs/config.md) and [policy rules](docs/policy.md)
 - [Commands](docs/commands.md), [scan](docs/scan.md)
-- [Agents](docs/hosts.md), [MCP servers](docs/mcp.md), [CI](docs/ci.md)
+- [Agents](docs/hosts.md), [MCP servers](docs/mcp.md), [CI](docs/ci.md), [running alongside dcg](docs/alongside-dcg.md)
 - [Limits](docs/limits.md), [threat model](docs/threat-model.md), [what has been tested](docs/capabilities.md)
 - [Upgrading from an earlier release](docs/upgrading.md), [changelog](CHANGELOG.md), [roadmap](docs/roadmap.md)
 
