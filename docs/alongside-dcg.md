@@ -34,16 +34,16 @@ So the result is the stricter of the two answers. When both deny, the docs do no
 
 ## What was tested
 
-On 8 December 2026, with applygate 0.8.0 on macOS:
+On 8 December 2026, with applygate 0.8.0 and Claude Code 2.1.322 on macOS. The second hook was a stand-in that answers the way dcg's README documents for Claude Code (a `permissionDecision: "deny"` on stdout and exit 0 for a destructive git or `rm` command, nothing otherwise), not dcg itself.
 
-- **Installing.** A repository's `.claude/settings.json` held one PreToolUse hook. `applygate hook install --agent claude` kept it and added applygate's entry next to it.
-- **Answers.** Both hooks were given the same Claude Code PreToolUse input for five commands. The second hook was a stand-in that answers the way dcg's README documents for Claude Code (a `permissionDecision: "deny"` on stdout and exit 0 for a destructive git or `rm` command, nothing otherwise), not dcg itself.
+- **Installing.** A repository's `.claude/settings.json` held the stand-in's PreToolUse hook. `applygate hook install --agent claude` kept it and added applygate's entry next to it.
+- **A live session.** In that repository, four `claude -p` sessions were each asked to run one command with the Bash tool. Both hooks logged every call, and Claude Code's result matched the stricter of the two answers:
 
-| Command | applygate | Stand-in | Result, by the documented order |
+| Command | applygate | Stand-in | In Claude Code |
 |---|---|---|---|
-| `echo …`, `terraform plan` | no decision | no decision | normal permission flow |
-| `git reset --hard` | ask | deny | deny |
-| `terraform destroy -auto-approve` | deny | no decision | deny |
-| `rm -rf ./build` | no decision | deny | deny |
+| `echo side-by-side-ok` | no decision | no decision | ran |
+| `git reset --hard` | ask | deny | denied, with the stand-in's reason |
+| `terraform destroy -auto-approve` | deny | no decision | denied, with applygate's reason |
+| `rm -rf ./build` | no decision | deny | denied, with the stand-in's reason |
 
-**Not yet tested:** the two hooks inside a live Claude Code session, and dcg's own binary. The result column follows the documented precedence; it was not observed in Claude Code.
+**Not yet tested:** dcg's own binary, and a command both hooks deny (which reason Claude is shown).
