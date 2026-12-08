@@ -146,12 +146,12 @@ applygate makes no network calls by default, and logs decisions locally with sec
 - [Configuration](docs/config.md) and [policy rules](docs/policy.md)
 - [Commands](docs/commands.md), [scan](docs/scan.md)
 - [Agents](docs/hosts.md), [MCP servers](docs/mcp.md), [CI](docs/ci.md), [running alongside dcg](docs/alongside-dcg.md)
-- [Limits](docs/limits.md), [threat model](docs/threat-model.md), [what has been tested](docs/capabilities.md)
+- [Limits](docs/limits.md), [ways past it found so far](docs/bypasses.md), [threat model](docs/threat-model.md), [what has been tested](docs/capabilities.md)
 - [Upgrading from an earlier release](docs/upgrading.md), [changelog](CHANGELOG.md), [roadmap](docs/roadmap.md)
 
 ## Contributing
 
-The easiest way in is a scenario: a command or plan that applygate gets wrong, added to the pack with the verdict it should get ([CONTRIBUTING.md](CONTRIBUTING.md)). Questions go in [Discussions](https://github.com/Flurit/applygate/discussions). If you find a way around the guard, report it privately as [SECURITY.md](SECURITY.md) describes, not in a public issue.
+The easiest way in is a scenario: a command or plan that applygate gets wrong, added to the pack with the verdict it should get ([CONTRIBUTING.md](CONTRIBUTING.md)). Questions go in [Discussions](https://github.com/Flurit/applygate/discussions). If you find a way around the guard, report it privately as [SECURITY.md](SECURITY.md) describes, not in a public issue; [docs/bypasses.md](docs/bypasses.md) lists those found so far and how to look for one.
 
 ## License
 
