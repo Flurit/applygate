@@ -33,6 +33,15 @@ applygate check "terraform -chdir=envs/prod destroy"
 - **It starts in observe mode.** It logs what it would block and blocks nothing. That includes an agent editing or removing applygate itself, so try it where that is acceptable.
 - **Then turn it on.** After a few days, `applygate report` shows what it would have stopped and `applygate suggest` proposes environments and tiers. Set `mode: enforce` in your user config and run `applygate doctor`.
 
+**Claude Code only? Install it as a plugin** instead of the hook `init` writes:
+
+```bash
+claude plugin marketplace add Flurit/applygate
+claude plugin install applygate@applygate --scope project
+```
+
+The plugin uses the `applygate` on your PATH, or downloads the release it pins and checks it against a committed sha256. Unlike `init`, it enforces from the first session unless your user config says `mode: observe`. [plugin/claude-code](plugin/claude-code) has the details.
+
 ## What it decides
 
 Every command is judged by the environment it targets. You map directories, workspaces, backends, AWS profiles, Kubernetes contexts, GCP projects and Azure subscriptions to a tier in `.applygate.yaml` ([config](docs/config.md)): **protected** for production, **standard** or **disposable**. Anything applygate cannot place counts as protected.
