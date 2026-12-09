@@ -155,6 +155,7 @@ applygate makes no network calls by default, and logs decisions locally with sec
 - [Commands](docs/commands.md), [scan](docs/scan.md)
 - [Agents](docs/hosts.md), [MCP servers](docs/mcp.md), [CI](docs/ci.md), [running alongside dcg](docs/alongside-dcg.md)
 - [Limits](docs/limits.md), [ways past it found so far](docs/bypasses.md), [threat model](docs/threat-model.md), [what has been tested](docs/capabilities.md)
+- [What 175 bypasses taught us](https://flurit.ai/blog/stop-ai-agents-terraform-destroy?utm_source=applygate&utm_medium=oss&utm_campaign=readme): why a list of dangerous commands is not enough, on the Flurit blog
 - [Upgrading from an earlier release](docs/upgrading.md), [changelog](CHANGELOG.md), [roadmap](docs/roadmap.md)
 
 ## Contributing
