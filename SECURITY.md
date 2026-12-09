@@ -35,7 +35,7 @@ Out of scope: anything [docs/limits.md](docs/limits.md) and [docs/threat-model.m
 - Acknowledgement within 3 working days.
 - An initial assessment within 10 working days.
 - A coordinated fix and a GitHub security advisory. Fixes ship in a new release; tags of published releases are never moved.
-- Credit in the advisory if you want it.
+- Credit in the advisory and on [docs/bypasses.md](docs/bypasses.md) if you want it.
 
 applygate is pre-1.0. Only the latest release receives security fixes.
 

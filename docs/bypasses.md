@@ -1,0 +1,52 @@
+# Ways past applygate
+
+applygate reads commands the way the shell does, and a shell has many ways to say the same thing. Some of them get past it. This page lists the ways that have been found, says who found them, and explains how to look for more.
+
+## Reported from outside the project
+
+| Reported | By | What got past | Fixed in |
+|---|---|---|---|
+| | | None yet. | |
+
+Your report goes here, credited under the name you choose, or under none.
+
+## Found by the project
+
+- **Before v0.6.0:** eleven review rounds in November 2026. In each, six reviewers attacked the code; from the second round on they were AI agents working on a blind copy. Together they found 175 critical issues: a destructive call allowed in a protected directory, or a way for the agent to switch applygate off or approve its own call.
+  - The count per round did not fall to zero (31, 4, 19, 9, 17, 21, 14, 17, 12, 11 for rounds 2 to 11). That is why a protected directory now runs only a listed set of commands without asking, and why the guarantee rests on boundaries around the agent rather than on the parser ([boundary.md](boundary.md)).
+  - Every finding is either fixed or listed in [limits.md](limits.md). The reports are in [review/v0.6.0](../review/v0.6.0). More than 750 reproductions are in [harness/pack_attack](../harness/pack_attack), and CI checks every one of them on each change.
+- **Since v0.6.0:**
+
+| Found | What got past | Fixed in |
+|---|---|---|
+| 1 December 2026, replaying a public incident | An archive that brought a Terraform state file into a directory with none (`tar -xzf`, `unzip`, `7z x`), while `cp` of the same file was blocked | On main ([#187](https://github.com/Flurit/applygate/pull/187)), in the next release |
+
+No person outside the project has reviewed applygate yet. An independent review is the next step after this page ([roadmap](roadmap.md)).
+
+## Look for one
+
+Nothing has to run. `applygate check` gives the verdict for a command without running it (exit code 0 allow, 4 ask, 3 block), and `applygate explain` shows how it got there. To test the strictest rules without touching your own setup, point applygate at a scratch config:
+
+```bash
+mkdir -p /tmp/ag/cfg/applygate /tmp/ag/state /tmp/ag/infra && cd /tmp/ag/infra
+printf 'version: 1\nstrict_shapes: true\n' > /tmp/ag/cfg/applygate/config.yaml
+printf 'resource "terraform_data" "x" {}\n' > main.tf
+export XDG_CONFIG_HOME=/tmp/ag/cfg XDG_STATE_HOME=/tmp/ag/state
+applygate check "terraform destroy -auto-approve"   # exit 3: blocked
+```
+
+With no `.applygate.yaml`, every directory counts as protected. A bypass is a command that this setup allows, but that [policy.md](policy.md) says should be asked about or blocked there. Examples are a destroy or a state change written so the analysis misses it, or a call that changes applygate's own files or hook settings. [SECURITY.md](../SECURITY.md#what-counts) has the full list, including fail-open crashes, log leaks and release integrity.
+
+**These do not count,** because they are documented as not covered:
+- anything in [limits.md](limits.md) or the [threat model](threat-model.md), such as code in another language that names no infrastructure tool, or credentials the agent reaches some other way;
+- in a repository with no config and `strict_shapes` left at its default, a command that is not plain and names no infrastructure tool. Such a command runs without a prompt by design ([limits.md](limits.md#a-repository-with-no-config)).
+
+A report that shows one of these is worse than documented is still welcome.
+
+**Never test against real infrastructure.** Don't run the commands you find, and don't send real credentials, state files or plans.
+
+## Report it
+
+Report a way past applygate privately, through [GitHub's private vulnerability reporting](https://github.com/Flurit/applygate/security/advisories/new), not in a public issue. [SECURITY.md](../SECURITY.md) says what to include and how soon to expect an answer. Once a fix is released, the finding is added to the first table on this page and to a GitHub security advisory, credited as you wish.
+
+Ordinary work that applygate wrongly stops is not a security issue. Open a public issue for it, or add it as a scenario ([CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-scenario)).
