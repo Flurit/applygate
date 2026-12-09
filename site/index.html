@@ -273,6 +273,22 @@
     </div>
   </section>
 
+  <section id="ci">
+    <div class="wrap">
+      <h2>No agents? Check the plan in the pull request.</h2>
+      <p class="sub">The same plan check runs in CI as a GitHub Action, between <code>terraform plan</code> and <code>apply</code>. It comments its verdict on the pull request, so a reviewer sees that a plan replaces a database without reading the whole plan. Pipelines with approvals stay where they are; this is one more line in the review.</p>
+<pre class="steps"><span class="p">- </span>uses: Flurit/applygate@v0.8.0
+  with:
+    plan: tfplan
+    working-directory: envs/prod
+    comment: true   <span class="c"># needs permissions: pull-requests: write</span></pre>
+      <figure class="demo" style="max-width: 760px; margin-left: auto; margin-right: auto">
+        <a href="https://github.com/Flurit/applygate-demo/pull/1" data-umami-event="see-demo-pr"><img src="pr-comment.png" width="705" height="520" loading="lazy" alt="The applygate comment on a pull request that turns on storage encryption: block, because the plan replaces the orders database and deletes its automated backups."></a>
+        <figcaption>From <a href="https://github.com/Flurit/applygate-demo/pull/1">a demo pull request</a> that turns on <code>storage_encrypted</code>: a one-line change Terraform can only make by replacing the database. <a href="https://github.com/Flurit/applygate/blob/main/docs/ci.md">Set it up in CI →</a></figcaption>
+      </figure>
+    </div>
+  </section>
+
   <section id="start">
     <div class="wrap">
       <h2>Running in a minute.</h2>

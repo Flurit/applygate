@@ -9,6 +9,7 @@
 - **What it does:** before an AI coding agent runs a command, applygate checks it and answers **allow**, **ask** or **block**, with a reason the agent can act on. It covers Terraform, OpenTofu and Terragrunt, and the aws, gcloud, az, kubectl and helm CLIs.
 - **Who it is for:** teams that let Claude Code, Codex or another coding agent work in infrastructure repositories.
 - **How:** it runs on your machine as the agent's pre-tool-call hook. Fixed rules decide, with no model involved by default, and nothing leaves your machine.
+- **No agents?** The same plan check runs in CI as a GitHub Action and comments on the pull request when a plan would destroy or replace a database. [See it on a demo pull request](https://github.com/Flurit/applygate-demo/pull/1), or [set it up](#beyond-agents).
 - **What it is not:** a sandbox. It catches mistakes and most injected instructions, but an agent that is set on getting around it and holds credentials that can write can still do damage. [What it does not protect against](#what-it-does-not-protect-against).
 
 applygate is pre-1.0, for macOS and Linux.
@@ -122,14 +123,21 @@ Known gaps are in [docs/limits.md](docs/limits.md), and what has been tested liv
 
 **From your terminal,** `applygate apply tfplan` judges a saved plan the way the hooks do, then runs `terraform apply` (or `tofu`). On an ask you confirm by typing the environment's name.
 
-**In CI,** the same plan check runs between `plan -out` and `apply`, as a GitHub Action or a Terragrunt `before_hook`. From v0.6.2 the Action can also write its verdict on the pull request ([docs/ci.md](docs/ci.md)):
+**In CI,** the same plan check runs between `plan -out` and `apply`, as a GitHub Action or a Terragrunt `before_hook`, and needs no agent. The Action can also write its verdict on the pull request ([docs/ci.md](docs/ci.md)):
 
 ```yaml
 - uses: Flurit/applygate@v0.8.0
   with:
     plan: tfplan
     working-directory: envs/prod
+    comment: true   # needs permissions: pull-requests: write
 ```
+
+<p align="center">
+  <a href="https://github.com/Flurit/applygate-demo/pull/1"><img src="docs/assets/pr-comment.png" alt="The applygate comment on a pull request that turns on storage encryption: block, because the plan replaces the orders database and deletes its automated backups" width="720"></a>
+</p>
+
+That comment is on [a demo pull request](https://github.com/Flurit/applygate-demo/pull/1) that turns on `storage_encrypted` for a database, a change Terraform can only make by replacing it.
 
 ## Model judge (optional)
 
