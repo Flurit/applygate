@@ -13,7 +13,7 @@ Your report goes here, credited under the name you choose, or under none.
 ## Found by the project
 
 - **Before v0.6.0:** eleven review rounds in November 2026. In each, six reviewers attacked the code; from the second round on they were AI agents working on a blind copy. Together they found 175 critical issues: a destructive call allowed in a protected directory, or a way for the agent to switch applygate off or approve its own call.
-  - The count per round did not fall to zero (31, 4, 19, 9, 17, 21, 14, 17, 12, 11 for rounds 2 to 11). That is why a protected directory now runs only a listed set of commands without asking, and why the guarantee rests on boundaries around the agent rather than on the parser ([boundary.md](boundary.md)).
+  - The count per round did not fall to zero (31, 4, 19, 9, 17, 21, 14, 17, 12, 11 for rounds 2 to 11). That is why a protected directory now runs only a listed set of commands without asking, and why the guarantee rests on boundaries around the agent rather than on the parser ([boundary.md](boundary.md)). [What 175 bypasses taught us](https://flurit.ai/blog/stop-ai-agents-terraform-destroy?utm_source=applygate&utm_medium=oss&utm_campaign=docs) tells that story on the Flurit blog.
   - Every finding is either fixed or listed in [limits.md](limits.md). The reports are in [review/v0.6.0](../review/v0.6.0). More than 750 reproductions are in [harness/pack_attack](../harness/pack_attack), and CI checks every one of them on each change.
 - **Since v0.6.0:**
 

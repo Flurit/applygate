@@ -304,7 +304,7 @@
       <p>Using Cursor, GitHub Copilot CLI, Gemini CLI, Windsurf, Devin, OpenCode or Cline? Each has an adapter, written from the host's own documentation and <strong>not yet tested live</strong>, so <code>init</code> leaves it to you: <code>applygate hook install --agent cursor</code> (or <code>copilot</code>, <code>gemini</code>, <code>windsurf</code>, <code>devin</code>, <code>opencode</code>, <code>cline</code>). <a href="https://github.com/Flurit/applygate/blob/main/docs/hosts.md">What each host can and cannot do →</a></p>
       <p>Also as a signed installer, <code>go install</code>, a GitHub Action and a Terragrunt hook. Releases are reproducible, signed with cosign and carry build provenance. <a href="https://github.com/Flurit/applygate/blob/main/docs/install.md">Install options and signature checks →</a></p>
       <div class="limits">
-        <p><strong>It is not a sandbox.</strong> applygate reduces the chance that a mistaken or manipulated agent damages infrastructure; it cannot guarantee it won't. What holds when it is wrong is a boundary around the agent: plan-only credentials, a host sandbox, a reviewed apply path and a managed install. <code>applygate doctor --boundary</code> checks them and reports an assurance level from L0 to L3. <a href="https://github.com/Flurit/applygate/blob/main/docs/boundary.md">Boundary checks</a> · <a href="https://github.com/Flurit/applygate/blob/main/docs/limits.md">What it cannot see</a> · <a href="https://github.com/Flurit/applygate/blob/main/docs/threat-model.md">Threat model</a></p>
+        <p><strong>It is not a sandbox.</strong> applygate reduces the chance that a mistaken or manipulated agent damages infrastructure; it cannot guarantee it won't. What holds when it is wrong is a boundary around the agent: plan-only credentials, a host sandbox, a reviewed apply path and a managed install. <code>applygate doctor --boundary</code> checks them and reports an assurance level from L0 to L3. <a href="https://github.com/Flurit/applygate/blob/main/docs/boundary.md">Boundary checks</a> · <a href="https://github.com/Flurit/applygate/blob/main/docs/limits.md">What it cannot see</a> · <a href="https://github.com/Flurit/applygate/blob/main/docs/threat-model.md">Threat model</a> · <a href="https://flurit.ai/blog/stop-ai-agents-terraform-destroy?utm_source=applygate&amp;utm_medium=oss&amp;utm_campaign=site" data-umami-event="read-blog-bypasses">What 175 bypasses taught us</a></p>
       </div>
     </div>
   </section>
@@ -326,6 +326,7 @@
       <a href="https://github.com/Flurit/applygate/releases">Releases</a>
       <a href="https://github.com/Flurit/applygate/discussions">Discussions</a>
       <a href="https://github.com/Flurit/applygate/blob/main/SECURITY.md">Security</a>
+      <a href="https://flurit.ai/blog/stop-ai-agents-terraform-destroy?utm_source=applygate&amp;utm_medium=oss&amp;utm_campaign=site-footer" data-umami-event="read-blog-bypasses-footer">Blog</a>
     </nav>
     <p class="privacy">This page counts visits and button clicks with <a href="https://umami.is/">Umami</a>: no cookies, no personal data, and nothing at all if your browser sends Do Not Track. The applygate tool itself sends nothing unless you turn on <a href="https://github.com/Flurit/applygate/blob/main/docs/telemetry.md">telemetry</a>.</p>
   </div>
