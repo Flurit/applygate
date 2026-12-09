@@ -131,7 +131,7 @@ case $rc in 0) ;; 4) echo "needs review" ;; 3) exit 1 ;; *) exit 1 ;; esac
 With `comment: true` the action also writes the verdict on the pull request, so
 a reviewer sees it beside the diff and next to what Sentinel, OPA or a branch
 policy report, without opening the job log. It is off by default, because it
-needs a permission the check itself does not:
+needs a permission the check itself does not. [A demo pull request](https://github.com/Flurit/applygate-demo/pull/1) shows one, on a plan that replaces a database:
 
 ```yaml
 jobs:
