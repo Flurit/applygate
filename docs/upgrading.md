@@ -2,6 +2,14 @@
 
 What to do when you upgrade from an earlier release. Every change is in [CHANGELOG.md](../CHANGELOG.md).
 
+## To v0.9.0
+
+Two behaviours change. Check them if you restore state from archives or still have a file named after `seatbelt`. Hooks, configs and trust carry over as they are, and the plugin exception under v0.6.1 below holds here too.
+
+- **Unpacking a Terraform state file from an archive is judged as copying it is.** `tar -xzf`, `unzip` and `7z x` were judged only by whether the directory they extract into already held a state file. Now each state file in the archive is judged where it lands: blocked in a protected tier, asked about in the others. An archive applygate cannot read (written earlier in the same command, standard input, xz or zstd, too large) extracted into a directory with Terraform configuration is asked about. Listing an archive and archives without a state file are unchanged ([limits.md](limits.md#state-files)).
+- **`.seatbelt.yaml`, `~/.config/seatbelt/config.yaml` and `~/.local/state/seatbelt/decisions.jsonl` are no longer read.** A repository with only `.seatbelt.yaml` now counts as one with no config. Rename it to `.applygate.yaml` and run `applygate trust` ([From seatbelt](#from-seatbelt)); `explain`, `doctor` and `apply` print a note when they find the old file.
+- **Nothing to do for the boundary steps.** `applygate doctor --boundary` and `scan --boundary` print more, below the level; exit codes, levels and checks are as before, so a script that reads them is not affected.
+
 ## To v0.8.0
 
 One default changes. Nothing needs doing unless you want the earlier rule in repositories that have no config. Hooks, configs and trust carry over as they are, and the plugin exception under v0.6.1 below holds here too.

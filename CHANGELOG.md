@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.9.0 (2026-12-11)
+
+Two behaviours change: a Terraform state file unpacked from an archive is judged as copying it is, and the pre-rename `seatbelt` names are no longer read. The boundary report now prints the steps to the level you require, with example policies and a reviewed-apply workflow to follow them. Every other rule, tier and default is as in v0.8.0. Hooks, configs and trust carry over; [docs/upgrading.md](docs/upgrading.md) says what to check.
 
 - **Behaviour change: unpacking a state file from an archive is state surgery, as copying it is.** `tar -xzf backup.tgz`, `unzip -o backup.zip` and `7z x` were judged only by whether the directory they extract into already held a state file. An archive that brought one into a Terraform directory with none, or into a new directory together with its configuration, was allowed, while `cp` of the same file was blocked. An old state restored that way makes Terraform manage, and then destroy, resources it no longer owns. applygate now lists the archive's members (tar, gzip, bzip2 and zip, read from disk) and judges each state file where it lands, by the rule `cp` uses: blocked in a protected tier, asked about in the others. An archive it cannot read (written earlier in the same command, standard input, xz or zstd, too large) extracted into a directory with Terraform configuration is asked about. Listing (`unzip -l`, `tar -t`) and archives without a state file are unchanged. [docs/limits.md](docs/limits.md#state-files) has the details and what is not covered.
 
@@ -12,6 +14,8 @@
   - **Two corrections to [docs/credentials.md](docs/credentials.md):** AWS's page says the policy simulator does evaluate service control policies, where the page said it did not; and a read-only role can read the Terraform state, which holds secrets in plain text, which the page did not say. The MFA example now names one person as the principal, where the page showed the account root.
 - **A reviewed-apply workflow template.** [examples/github-actions/reviewed-apply.yml](examples/github-actions/reviewed-apply.yml) is a GitHub Actions pipeline for a protected environment: a read-only plan job that comments the verdict on the pull request, then an apply job that waits at the `production` environment, judges the same plan again with `fail-on: ask` and applies exactly that plan, with two OIDC roles ([examples/boundary](examples/boundary)). [docs/ci.md](docs/ci.md#a-reviewed-apply) says what you set in GitHub and what it does not do: it does not make anyone read the plan, applygate cannot see the reviewer rule or the trust policies (they stay attested), and whoever can push a branch can run code in the plan job. `actionlint` reports nothing on it (without `shellcheck`), but no repository, role or environment has run it ([docs/limits.md](docs/limits.md#the-boundary-examples)).
 - **[docs/roadmap.md](docs/roadmap.md) and [docs/where-it-fits.md](docs/where-it-fits.md)** move the path to the safer setup from "Next" to what exists on main, with what has and has not been run against a real service, and point steps 3 and 4 of "Where a team ends up" to the boundary steps and the reviewed-apply template.
+
+- **New pages:** [running applygate alongside dcg](docs/alongside-dcg.md) in Claude Code, with a live check of two hooks side by side (a stand-in for dcg, not dcg itself); [ways past applygate found so far](docs/bypasses.md), with how to look for one and how to report it; and a [demo pull request](https://github.com/Flurit/applygate-demo/pull/1) that shows the Action's comment on a plan that replaces a database ([docs/ci.md](docs/ci.md)). The Claude Code plugin has an icon and a README section for the plugin directory. Documentation only.
 
 ## v0.8.0 (2026-11-26)
 
