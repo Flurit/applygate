@@ -19,7 +19,7 @@ Your report goes here, credited under the name you choose, or under none.
 
 | Found | What got past | Fixed in |
 |---|---|---|
-| 1 December 2026, replaying a public incident | An archive that brought a Terraform state file into a directory with none (`tar -xzf`, `unzip`, `7z x`), while `cp` of the same file was blocked | On main ([#187](https://github.com/Flurit/applygate/pull/187)), in the next release |
+| 1 December 2026, replaying a public incident | An archive that brought a Terraform state file into a directory with none (`tar -xzf`, `unzip`, `7z x`), while `cp` of the same file was blocked | v0.9.0 ([#187](https://github.com/Flurit/applygate/pull/187)) |
 
 No person outside the project has reviewed applygate yet. An independent review is the next step after this page ([roadmap](roadmap.md)).
 

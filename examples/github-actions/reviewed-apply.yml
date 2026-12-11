@@ -67,7 +67,7 @@ jobs:
           terraform init -input=false
           terraform plan -input=false -lock=false -out=tfplan
       - name: judge the plan (a report here, the decision is in the apply job)
-        uses: Flurit/applygate@c6ee8a02b4c3630834a978371cec339c01214bab # v0.8.0
+        uses: Flurit/applygate@0d1972225b49d6e6709abde7482afbffd1fd9b5a # v0.9.0
         with:
           plan: tfplan
           working-directory: ${{ env.WORKING_DIRECTORY }}
@@ -126,7 +126,7 @@ jobs:
         working-directory: ${{ env.WORKING_DIRECTORY }}
         run: terraform init -input=false
       - name: judge the plan (an ask or a block stops the apply)
-        uses: Flurit/applygate@c6ee8a02b4c3630834a978371cec339c01214bab # v0.8.0
+        uses: Flurit/applygate@0d1972225b49d6e6709abde7482afbffd1fd9b5a # v0.9.0
         with:
           plan: tfplan
           working-directory: ${{ env.WORKING_DIRECTORY }}
