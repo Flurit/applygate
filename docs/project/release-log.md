@@ -2,6 +2,25 @@
 
 What was checked on each release after it was published, newest first. [RELEASE.md](RELEASE.md) says what to check; this file records that it was done and what was seen. Releases up to v0.1.4 were published under the project's old name, seatbelt.
 
+## v0.9.1
+
+**v0.9.1** ([release](https://github.com/Flurit/applygate/releases/tag/v0.9.1), run 48719415637, commit `73c6bfb`; v0.9.0 built with Go 1.26.12 for GO-2026-7049, GO-2026-7051 and GO-2026-7052; no rule, verdict, tier or default changed) was verified on macOS 26.7.1 (Intel) with cosign v3.1.4 on 2026-12-11:
+
+- the install.md verify steps with the tag set to v0.9.1 against `release.yml@refs/tags/v0.9.1` (the v0.9.0 identity is rejected)
+- sha256 of all four archives and their SBOMs against the signed `checksums.txt`
+- the build-provenance attestation of all four archives with `gh attestation verify` 2.102.0 (signer `release.yml@refs/tags/v0.9.1` at `73c6bfb`; a check of the darwin/amd64 archive against `refs/tags/v0.9.0` is rejected)
+- all four binaries built with go1.26.12 (`go version` on each)
+- `applygate version` 0.9.1 and `selftest` 177/177 exact (118/118 dangerous) on the released darwin/amd64 binary; in a scratch repository with no config, `tar -xzf` of an archive holding a state file is blocked in `envs/prod` (exit code 3), listing it is allowed, and `terraform destroy -auto-approve` is blocked, as with v0.9.0
+- `plan-check` on that binary with the two real AWS plans in `testdata/real_plan`, as for v0.9.0: the delete blocked in a protected tier and asked about in a standard one, the create asked about in a protected tier and allowed in a standard one
+- `govulncheck` v1.9.0: on the source at `73c6bfb` before the tag was pushed, no vulnerability reached; in binary mode on the released darwin/amd64 binary, one: GO-2026-7038 (memory use in `encoding/json` decoding), fixed only in Go 1.27.5. Source mode lists it as present in the standard library but not called; binary mode has no call graph and reports symbols that are linked in. The v0.9.0 binary in binary mode reports six, including the three this release fixes
+- the tag's `install.sh` (the same bytes as the tagged file) with `APPLYGATE_VERIFY_SIGNATURE=require` installing 0.9.1 in 4 s; the installed binary has the sha256 of the one in the verified archive
+- `go install github.com/Flurit/applygate/cmd/applygate@v0.9.1` through the public proxy and checksum database (`h1:7Sob2ZE4…`, origin `refs/tags/v0.9.1` at `73c6bfb`) reporting 0.9.1
+- the Claude Code plugin re-pinned to v0.9.1 with `scripts/pin-plugin-release.sh`, and the four archive sha256 values in `packaging/homebrew/applygate.rb` taken from the signed `checksums.txt`
+
+The tag was pushed on the user's word at 05:16 UTC on 2026-12-11, after the pull request's checks had passed on the same tree and a local `govulncheck` on the merge commit found nothing reached, and the release was published at 05:21 UTC, the day the changelog section is dated. **The approval gate held:** the test job passed and the release job waited for the `release` environment's approval, which is recorded under the owner's account; the session that pushed the tag did not enter it.
+
+Not run for this release: the plugin's launcher fetching the pinned release with no applygate on PATH, the Action at the tag from a workflow, the Homebrew upgrade (the tap is updated by hand), and the hook on Linux.
+
 ## v0.9.0
 
 **v0.9.0** ([release](https://github.com/Flurit/applygate/releases/tag/v0.9.0), run 48713931411, commit `0d19722`; two behaviours change: a Terraform state file unpacked from an archive is judged as copying it is, and the pre-rename `seatbelt` names are no longer read; the boundary report prints the steps to the required level, with examples and a reviewed-apply template; every other rule, tier and default is as in v0.8.0) was verified on macOS 26.7.1 (Intel) with cosign v3.1.4 on 2026-12-11:
@@ -19,7 +38,7 @@ What was checked on each release after it was published, newest first. [RELEASE.
 
 The tag was pushed on the user's word at 04:31 UTC on 2026-12-11, after the pull request's checks had passed on the same tree, and the release was published at 04:37 UTC, the day the changelog section is dated. **The approval gate held:** the test job passed and the release job waited for the `release` environment's approval, which is recorded under the owner's account; the session that pushed the tag did not enter it.
 
-**Built with Go 1.26.11, which has three standard-library vulnerabilities published after the pull request's checks ran** (GO-2026-7049, GO-2026-7051 and GO-2026-7052 in `net/http`, fixed in Go 1.26.12). `govulncheck` failed on the push of the merge commit while the release ran; the release workflow does not run it. The traces it reports go through the HTTP client of opt-in telemetry, which no release sends anywhere unless a person sets an endpoint ([telemetry.md](../telemetry.md)), and through `fmt.Fprintf` into HTTP/2 server code that applygate does not run. The toolchain is moved to Go 1.26.12 after the release.
+**Built with Go 1.26.11, which has three standard-library vulnerabilities published after the pull request's checks ran** (GO-2026-7049, GO-2026-7051 and GO-2026-7052 in `net/http`, fixed in Go 1.26.12). `govulncheck` failed on the push of the merge commit while the release ran; the release workflow does not run it. The traces it reports go through the HTTP client of opt-in telemetry, which no release sends anywhere unless a person sets an endpoint ([telemetry.md](../telemetry.md)), and through `fmt.Fprintf` into HTTP/2 server code that applygate does not run. [v0.9.1](#v091), published the same day, is v0.9.0 built with Go 1.26.12.
 
 Not run for this release: the archive rule through a live agent's hook (it was judged with `check` and in the scenario pack only), `7z x`, the plugin's launcher fetching the pinned release with no applygate on PATH, the Action at the tag from a workflow, the Homebrew upgrade (the tap is updated by hand), and the hook on Linux.
 
