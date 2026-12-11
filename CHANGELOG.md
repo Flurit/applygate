@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Built with Go 1.26.12,** for GO-2026-7049, GO-2026-7051 and GO-2026-7052 in `net/http`, which v0.9.0 (built with Go 1.26.11) carries. applygate reaches them only through the HTTP client of opt-in telemetry, which sends nothing unless a person sets an endpoint. No rule, verdict, tier or default changes.
+
 ## v0.9.0 (2026-12-11)
 
 Two behaviours change: a Terraform state file unpacked from an archive is judged as copying it is, and the pre-rename `seatbelt` names are no longer read. The boundary report now prints the steps to the level you require, with example policies and a reviewed-apply workflow to follow them. Every other rule, tier and default is as in v0.8.0. Hooks, configs and trust carry over; [docs/upgrading.md](docs/upgrading.md) says what to check.
