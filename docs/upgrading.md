@@ -2,6 +2,10 @@
 
 What to do when you upgrade from an earlier release. Every change is in [CHANGELOG.md](../CHANGELOG.md).
 
+## To v0.9.1
+
+Nothing to do when you come from v0.9.0. v0.9.1 is v0.9.0 built with Go 1.26.12, for three advisories in Go's `net/http` (GO-2026-7049, GO-2026-7051, GO-2026-7052); it changes no rule, verdict or default, and hooks, configs and trust carry over as they are. The plugin exception under v0.6.1 below holds here too. From a release before v0.9.0, read the section below as well.
+
 ## To v0.9.0
 
 Two behaviours change. Check them if you restore state from archives or still have a file named after `seatbelt`. Hooks, configs and trust carry over as they are, and the plugin exception under v0.6.1 below holds here too.
