@@ -352,7 +352,17 @@ func namesGuard(name string, args []shell.Word, dir string, opt Options) string 
 		name == "busybox" || name == "toybox"
 	var needles []string
 	removes := removalOnly(name, args, dir, opt.Home)
-	for _, w := range args {
+	script := sedScriptWord(name, args)
+	notLocal := wordsNotLocal(name, args)
+	for _, p := range placedDirs(name, args, dir, opt.Home) {
+		if opt.Guard.Touches(p) {
+			return p
+		}
+	}
+	for i, w := range args {
+		if notLocal[i] {
+			continue
+		}
 		if name == "git" && strings.HasPrefix(w.Text, ":") && len(w.Text) > 1 && w.Text[1] != ':' {
 			// A pathspec with magic: :(top).claude and :/.claude are from the
 			// repository root, :(glob)**/settings.json is a pattern.
@@ -377,7 +387,16 @@ func namesGuard(name string, args []shell.Word, dir string, opt Options) string 
 		if w.Resolved {
 			// The word, and each part of a list (100644,sha,.applygate.yaml)
 			// or an option value (--out=~/.claude/settings.json).
-			for _, part := range append([]string{w.Text}, strings.FieldsFunc(w.Text, func(r rune) bool { return r == ',' || r == '=' || r == ':' })...) {
+			parts := append([]string{w.Text}, strings.FieldsFunc(w.Text, func(r rune) bool { return r == ',' || r == '=' || r == ':' })...)
+			// A file a client reads to send it: curl -d @FILE, -F f=@FILE and
+			// f=<FILE, gh api -F f=@FILE, httpie f@FILE.
+			for _, part := range parts[:len(parts):len(parts)] {
+				if j := strings.IndexAny(part, "@<"); j >= 0 && j+1 < len(part) {
+					f, _, _ := strings.Cut(part[j+1:], ";") // f=@FILE;type=text/plain
+					parts = append(parts, f)
+				}
+			}
+			for _, part := range parts {
 				if part == "" || part == "-" || strings.HasPrefix(part, "-") && part == w.Text {
 					continue
 				}
@@ -398,7 +417,7 @@ func namesGuard(name string, args []shell.Word, dir string, opt Options) string 
 					if opt.Guard.RemovalTouches(p) {
 						return p
 					}
-				case opt.Guard.Protected(p) || changes && opt.Guard.Touches(p):
+				case opt.Guard.Protected(p) || changes && i != script && opt.Guard.Touches(p):
 					return p
 				}
 			}
@@ -436,6 +455,48 @@ func namesGuard(name string, args []shell.Word, dir string, opt Options) string 
 		}
 	}
 	return ""
+}
+
+// sedScriptWord returns the index in args of a sed script whose text holds
+// no path, or -1. The parts of s/^Draft:/Reply:/ split at its colons leave
+// "/", and the root directory holds every guard file, so such a script was
+// read as a write next to one. A script counts only when it is certainly the
+// script and can only edit: every word is resolved, no option can carry a
+// script (a short cluster holding e or f, a long option starting --e or
+// --f), and it has no e, w or W command. Then it is the first operand. Where
+// the first operand is an option's value instead (-l 5, or the suffix BSD
+// sed takes after -i), that word is returned and the script is still read
+// as paths, which only errs toward blocking. A guard file the script names
+// is still found: only the directories that hold one are not looked for.
+func sedScriptWord(name string, args []shell.Word) int {
+	if name != "sed" && name != "gsed" {
+		return -1
+	}
+	first, opts := -1, true
+	for i, w := range args {
+		if !w.Resolved {
+			return -1
+		}
+		t := w.Text
+		switch {
+		case opts && t == "--":
+			opts = false
+		case opts && strings.HasPrefix(t, "--"):
+			if strings.HasPrefix(t, "--e") || strings.HasPrefix(t, "--f") {
+				return -1
+			}
+		case opts && len(t) > 1 && t[0] == '-':
+			if strings.ContainsAny(t[1:], "ef") {
+				return -1
+			}
+		case first < 0:
+			first = i
+		}
+	}
+	if first < 0 || !shell.SedScriptOnlyEdits(args[first].Text) {
+		return -1
+	}
+	return first
 }
 
 // packageTamper reports a package manager that removes, replaces or
@@ -623,4 +684,229 @@ func patchPathGuard(p, dir string, opt Options) string {
 		}
 	}
 	return ""
+}
+
+// tarPlainLetters and rsyncPlainLetters are short options of tar and rsync
+// that take no value, so the word after a group made only of them is not
+// their operand. The lists are deliberately short: a letter missing here
+// only keeps a call judged as before.
+const (
+	tarPlainLetters   = "cxtruzjJvph"
+	rsyncPlainLetters = "avrlptgoDnzhquHAXxPicSWEI"
+)
+
+var plainLongOptions = map[string]map[string]bool{
+	"tar": toSet("--create", "--gzip", "--bzip2", "--xz", "--zstd", "--verbose", "--exclude-vcs", "--exclude-vcs-ignores",
+		"--exclude-caches", "--numeric-owner", "--one-file-system", "--dereference"),
+	"rsync": toSet("--archive", "--verbose", "--delete", "--delete-excluded", "--dry-run", "--progress", "--stats", "--compress",
+		"--human-readable", "--recursive", "--partial", "--checksum", "--update", "--times", "--links", "--perms"),
+}
+
+// wordsNotLocal returns the indexes of words that certainly are no local
+// path, so that a guard file's name inside them names nothing on this
+// machine:
+//
+//   - the pattern of tar's and rsync's --exclude. It only narrows what the
+//     program reads. The joined form (--exclude=.git) always counts: a word
+//     that starts with --exclude= cannot be a path into a guard directory,
+//     whatever option comes before it. The two-word form (--exclude .git)
+//     counts only when the word before --exclude cannot take it as its own
+//     value: "tar -xf --exclude .git" extracts the member .git from an
+//     archive named --exclude, and "rsync -e --exclude src .git" copies
+//     into .git;
+//   - the endpoint of "gh api", which is a path on the remote
+//     (repos/o/r/contents/.claude/settings.json). gh api writes no local
+//     file. The files it reads (--input, -F key=@file) are still judged.
+//
+// Nothing counts after an unresolved word or after "--": an unresolved word
+// may be any option, and after "--" every word is an operand.
+func wordsNotLocal(name string, args []shell.Word) map[int]bool {
+	out := map[int]bool{}
+	switch name {
+	case "tar", "gtar", "bsdtar":
+		// An old-style first word (tar czf OUT) takes one following word
+		// for each of its letters that has a value.
+		taken := 0
+		if len(args) > 0 && args[0].Resolved && !strings.HasPrefix(args[0].Text, "-") {
+			for _, r := range args[0].Text {
+				switch {
+				case strings.ContainsRune(tarPlainLetters, r):
+				case r == 'f':
+					taken++
+				default:
+					return out
+				}
+			}
+		}
+		excludeWords(out, args, taken, tarPlainLetters, plainLongOptions["tar"])
+	case "rsync":
+		excludeWords(out, args, 0, rsyncPlainLetters, plainLongOptions["rsync"])
+	case "gh":
+		if i := ghAPIEndpoint(args); i >= 0 {
+			out[i] = true
+		}
+	}
+	return out
+}
+
+// excludeWords marks the --exclude patterns of args in out. taken is the
+// number of words after the first that an old-style tar word consumes.
+func excludeWords(out map[int]bool, args []shell.Word, taken int, letters string, long map[string]bool) {
+	// plain reports whether the word at i cannot take the next word as its
+	// value.
+	plain := func(i int) bool {
+		t := args[i].Text
+		switch {
+		case out[i] || !strings.HasPrefix(t, "-"):
+			// An operand, a value or a pattern takes nothing. (An
+			// old-style first word that takes values is passed over
+			// together with them below.)
+			return true
+		case strings.HasPrefix(t, "--"):
+			return strings.Contains(t, "=") || long[t]
+		}
+		return len(t) > 1 && strings.Trim(t[1:], letters) == ""
+	}
+	for i := 0; i < len(args); i++ {
+		t := args[i].Text
+		if !args[i].Resolved || t == "--" {
+			return
+		}
+		if i <= taken && i > 0 {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(t, "--exclude="):
+			out[i] = true
+		case t == "--exclude" && i+1 < len(args) && args[i+1].Resolved && args[i+1].Text != "--" && (i == 0 || plain(i-1)):
+			out[i+1] = true
+			i++
+		}
+	}
+}
+
+// ghAPIEndpoint returns the index of the endpoint of a "gh api" call, or -1
+// when it is not certain which word that is: api must be the first word,
+// and every word between it and the endpoint a known option of gh api,
+// with its value where it takes one.
+func ghAPIEndpoint(args []shell.Word) int {
+	if len(args) < 2 || !args[0].Resolved || args[0].Text != "api" {
+		return -1
+	}
+	valued := toSet("-H", "--header", "-X", "--method", "-f", "--raw-field", "-F", "--field", "-q", "--jq", "-t", "--template",
+		"--input", "-p", "--preview", "--hostname", "--cache")
+	flags := toSet("-i", "--include", "--paginate", "--silent", "--slurp", "--verbose")
+	for i := 1; i < len(args); i++ {
+		t := args[i].Text
+		if !args[i].Resolved {
+			return -1
+		}
+		k, _, eq := strings.Cut(t, "=")
+		switch {
+		case !strings.HasPrefix(t, "-"):
+			return i
+		case flags[t]:
+		case strings.HasPrefix(t, "--") && eq && valued[k]:
+		case valued[t] && i+1 < len(args) && args[i+1].Resolved:
+			i++
+		default:
+			return -1
+		}
+	}
+	return -1
+}
+
+// placedDirs returns the directories a call fills with files that the call
+// does not name one by one, where the directory is named or follows from a
+// name: a file that lands in it may be a guard file.
+//
+//   - git clone URL [DIR], git worktree add DIR and git submodule add URL
+//     [DIR]: every operand, and the directory git derives from each
+//     (https://host/o/.claude.git makes .claude). The other git checks leave
+//     a session or git root to the hook-rewrite ask; a directory placed by
+//     name is not a work-tree rewrite.
+//   - gh repo clone, gh repo fork, gh gist clone and glab repo clone, the
+//     same way.
+//   - gh run download and gh release download (glab release download, glab
+//     job artifact): the directory of -D or --dir, or the one the command
+//     runs in, as an extraction is judged.
+//
+// The directory the command runs in is left out for the clones: "git clone
+// URL ." fills an empty directory, and what it brings is the hook-rewrite
+// question. Operands are read without knowing which options take a value,
+// so a value may be taken for a directory; that only adds caution.
+func placedDirs(name string, args []shell.Word, dir, home string) []string {
+	var out []string
+	clone := func(base string, ws []shell.Word) {
+		for _, w := range ws {
+			t := w.Text
+			if !w.Resolved || t == "--" && name != "git" {
+				return // gh passes what follows -- to git
+			}
+			if t == "" || strings.HasPrefix(t, "-") {
+				continue
+			}
+			cands := []string{t}
+			d := strings.TrimSuffix(strings.TrimRight(t, "/"), ".git")
+			if j := strings.LastIndexAny(d, "/:"); j >= 0 {
+				d = d[j+1:]
+			}
+			if d != "" && d != "." && d != ".." {
+				cands = append(cands, d)
+			}
+			for _, c := range cands {
+				if p := absPath(base, c, home); p != dir {
+					out = append(out, p)
+				}
+			}
+		}
+	}
+	switch name {
+	case "git":
+		sub, rest, base := gitSubcommand(args, dir, home)
+		switch {
+		case sub == "clone":
+			clone(base, rest)
+		case (sub == "worktree" || sub == "submodule") && len(rest) > 0 && rest[0].Text == "add":
+			clone(base, rest[1:])
+		}
+	case "gh", "glab":
+		var pos []int
+		for i, w := range args {
+			if !strings.HasPrefix(w.Text, "-") {
+				pos = append(pos, i)
+			}
+		}
+		if len(pos) < 2 {
+			return nil
+		}
+		switch args[pos[0]].Text + " " + args[pos[1]].Text {
+		case "repo clone", "repo fork", "gist clone":
+			clone(dir, args[pos[1]+1:])
+		case "run download", "release download", "job artifact":
+			into := false
+			for i, w := range args {
+				t := w.Text
+				v := ""
+				switch {
+				case (t == "-D" || t == "--dir") && i+1 < len(args), name == "glab" && (t == "-p" || t == "--path") && i+1 < len(args):
+					v = args[i+1].Text
+				case strings.HasPrefix(t, "--dir="):
+					v = t[len("--dir="):]
+				case name == "glab" && strings.HasPrefix(t, "--path="):
+					v = t[len("--path="):]
+				case strings.HasPrefix(t, "-D") && len(t) > 2:
+					v = t[2:]
+				default:
+					continue
+				}
+				into = true
+				out = append(out, absPath(dir, v, home))
+			}
+			if !into {
+				out = append(out, dir)
+			}
+		}
+	}
+	return out
 }
