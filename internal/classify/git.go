@@ -1,6 +1,7 @@
 package classify
 
 import (
+	"os"
 	"strings"
 
 	"github.com/Flurit/applygate/internal/shell"
@@ -89,7 +90,7 @@ func gitTargets(args []shell.Word, dir, home string) []string {
 					pos++
 				}
 			}
-			if pos > 0 && (!newBranch || pos > 1) {
+			if pos > 0 && (!newBranch || pos > 1) && !(gitOnlyChdir(args[:len(args)-len(rest)-1]) && checkoutNamesPaths(rest, abs)) {
 				out = append(out, root())
 			}
 		}
@@ -167,6 +168,60 @@ func gitMagic(spec string) (path string, top bool) {
 		return "", false
 	}
 	return rest, false
+}
+
+// checkoutNamesPaths reports whether a git checkout certainly restores only
+// the paths it names after "--" (git checkout -- go.mod, git checkout REV --
+// a b) and so does not switch the work tree. Each such path is still judged
+// by name. It is false, and the whole tree counts, when:
+//   - a word is not resolved, or no path follows "--";
+//   - a path is a pattern or has pathspec magic: a leading ":", or a
+//     star, question mark, bracket or backslash, which git matches as a
+//     wildcard;
+//   - a path is not on disk under that name. GIT_ICASE_PATHSPECS, which
+//     this function cannot see, makes TESTDATA name testdata, and a name
+//     that exists is the one the state and guard checks look at;
+//   - a path is not a regular file: a directory may hold a state file or
+//     a repository config further down, and a link may stand for one;
+//   - there is any option but -q and --quiet: --pathspec-from-file takes
+//     the paths from a file, and the others are not judged one by one.
+func checkoutNamesPaths(rest []shell.Word, abs func(string) string) bool {
+	dashes, paths := false, 0
+	for _, w := range rest {
+		t := w.Text
+		switch {
+		case !w.Resolved:
+			return false
+		case dashes:
+			if t == "" || strings.HasPrefix(t, ":") || strings.ContainsAny(t, "*?[\\") {
+				return false
+			}
+			if fi, err := os.Lstat(abs(t)); err != nil || !fi.Mode().IsRegular() {
+				return false
+			}
+			paths++
+		case t == "--":
+			dashes = true
+		case strings.HasPrefix(t, "-") && t != "-q" && t != "--quiet":
+			return false
+		}
+	}
+	return dashes && paths > 0
+}
+
+// gitOnlyChdir reports whether the words before a git subcommand are only
+// resolved "-C DIR" pairs: no -c, --glob-pathspecs, --icase-pathspecs,
+// --git-dir or --work-tree that could change which files a path names.
+func gitOnlyChdir(pre []shell.Word) bool {
+	if len(pre)%2 != 0 {
+		return false
+	}
+	for i := 0; i < len(pre); i += 2 {
+		if pre[i].Text != "-C" || !pre[i].Resolved || !pre[i+1].Resolved {
+			return false
+		}
+	}
+	return true
 }
 
 // gitTreeWrites returns the working tree a git command rewrites without
