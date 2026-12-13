@@ -3,6 +3,7 @@ package policy
 import (
 	"encoding/json"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -108,7 +109,17 @@ func MCPGuardPath(cfg *config.Config, env map[string]string, tool, cwd string, a
 			if t == "" || !strings.ContainsAny(t, "/.~") {
 				return
 			}
+			// Patch text names the files it changes in its headers.
+			if strings.Contains(t, "\n") && depth < 8 {
+				for _, m := range patchHeader.FindAllStringSubmatch(t, 64) {
+					walk(m[1], 8)
+				}
+			}
 			p := t
+			// file:///home/x/.bashrc is the path after the scheme.
+			if rest, ok := strings.CutPrefix(p, "file://"); ok {
+				p = strings.TrimPrefix(rest, "localhost")
+			}
 			if strings.HasPrefix(p, "~/") {
 				p = filepath.Join(copt.Home, p[2:])
 			} else if !filepath.IsAbs(p) {
@@ -175,3 +186,7 @@ func guardInText(copt classify.Options, cwd, text string) string {
 	}
 	return ""
 }
+
+// patchHeader matches the lines of a patch that name a file it changes, in
+// the unified, git and apply_patch formats.
+var patchHeader = regexp.MustCompile(`(?m)^(?:\*\*\* (?:Update|Add|Delete) File: |\*\*\* Move to: |--- (?:a/)?|\+\+\+ (?:b/)?|rename (?:from|to) |copy to |Index: )([^\s]+)`)

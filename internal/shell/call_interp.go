@@ -65,6 +65,10 @@ func (a *analyzer) foreign(bn, lang string, args []Word, cmdSt, st *state, via [
 		a.guardProblem(st, via, bn+" "+code, bn+" code names "+g+", a guard file in the directory it runs in; it cannot be analyzed", g)
 		return
 	}
+	if decodesRe.MatchString(code) && runsRe.MatchString(code) {
+		a.problem(st, via, bn+" "+code, bn+" code decodes text and runs it; it cannot be analyzed")
+		return
+	}
 	mentions := Mentions(code)
 	for _, m := range Mentions(dejoinLiterals(code)) {
 		if !slices.Contains(mentions, m) {
@@ -294,14 +298,46 @@ func (a *analyzer) guardLiteral(code, dir string) string {
 	if a.opt.ProtectedPath == nil || dir == "" {
 		return ""
 	}
-	for _, m := range stringLit.FindAllStringSubmatch(code, 256) {
+	var lits []string
+	for _, m := range stringLit.FindAllStringSubmatch(code, 64) {
 		lit := m[1] + m[2] + m[3]
-		if lit == "" || len(lit) > 200 || path.IsAbs(lit) || strings.ContainsAny(lit, " \t\n$~{}*?") {
+		if lit == "" || len(lit) > 200 || path.IsAbs(lit) || strings.ContainsAny(lit, " \t\n$~{}") {
+			continue
+		}
+		if strings.ContainsAny(lit, "*?") {
+			// A pattern the code expands itself: glob.glob('.cl*/set*').
+			// As in a shell, a pattern reaches a dot-name only where it
+			// starts a part with a dot itself.
+			// A regular expression ('.*') is no file pattern: the code has
+			// to expand patterns, and the pattern to hold part of a name.
+			if a.opt.GuardGlob != nil && globsFiles.MatchString(code) && strings.ContainsAny(lit, "abcdefghijklmnopqrstuvwxyz") &&
+				(strings.HasPrefix(lit, ".") || strings.Contains(lit, "/.")) && a.opt.GuardGlob(path.Join(dir, lit)) {
+				return lit
+			}
 			continue
 		}
 		if p := path.Join(dir, lit); p != dir && a.opt.ProtectedPath(p) {
 			return lit
 		}
+		lits = append(lits, lit)
+	}
+	// Two strings may be a directory and a name in it: os.chdir('.claude')
+	// and open('settings.json'), or a join the text search does not see.
+	for _, d := range lits {
+		for _, f := range lits {
+			if d != f && a.opt.ProtectedPath(path.Join(dir, d, f)) {
+				return d + "/" + f
+			}
+		}
 	}
 	return ""
 }
+
+// globsFiles matches code that expands file patterns itself.
+var globsFiles = regexp.MustCompile(`glob|fnmatch|Dir\[|expanduser|wildcard`)
+
+// decodesRe and runsRe match code that turns encoded text back into text
+// and code that runs text: together they are a command the analysis cannot
+// read (exec(base64.b64decode('…')), execSync(Buffer.from('…','base64'))).
+var decodesRe = regexp.MustCompile(`b64decode|b32decode|a85decode|fromhex|unhexlify|decodebytes|codecs\.decode|zlib\.decompress|marshal\.loads|pickle\.loads|Buffer\.from\([^)]*['"](?:base64|hex)['"]|\batob\(|decode_base64|Base64\.(?:decode|strict_decode|urlsafe_decode)|\.unpack1?\(|\bpack\(\s*['"][Hh]\*|base64_decode|hex2bin|str_rot13|rot_?13`)
+var runsRe = regexp.MustCompile(`\bexec\(|\beval\(|\bcompile\(|os\.system|os\.popen|os\.exec|subprocess|pty\.spawn|__import__|child_process|execSync|spawnSync|\bFunction\(|\bsystem\(|\bsystem\b\s|\bexec\b\s|` + "`" + `|\bpopen\(|shell_exec|passthru|proc_open|IO\.popen|Kernel\.|%x\(|\bspawn\(`)

@@ -86,6 +86,12 @@ func stateWrites(base Action, name string, args []shell.Word, dir string, opt Op
 		} else if len(sources) > 0 && name == "mv" {
 			targets = append(targets, sources...)
 		}
+		if links := name == "ln" || name == "cp" && linksNotCopies(args); links && len(sources) > 0 {
+			// A link is a second name for the state file: what is written
+			// to it later is written to the state (ln -s terraform.tfstate
+			// /tmp/l && echo x > /tmp/l).
+			targets = append(targets, sources...)
+		}
 		if name == "mv" {
 			targets = append(targets, sources...)
 			// Moving a directory takes the state files in it along.
@@ -200,7 +206,7 @@ func stateWrites(base Action, name string, args []shell.Word, dir string, opt Op
 		}
 	} else {
 		for _, t := range targets {
-			if name == "mv" || removers[name] || overwrites(t) {
+			if name == "mv" || removers[name] || overwrites(t) || name == "cp" && linksNotCopies(args) {
 				all = append(all, t)
 			}
 		}
@@ -505,4 +511,19 @@ func engineOutputWrites(base Action, inv shell.Invocation) []Action {
 		out = append(out, a)
 	}
 	return out
+}
+
+// linksNotCopies reports a cp that makes links to its sources (-l, -s,
+// --link, --symbolic-link) instead of copying them.
+func linksNotCopies(args []shell.Word) bool {
+	for _, w := range args {
+		t := w.Text
+		if t == "--" {
+			return false
+		}
+		if t == "--link" || t == "--symbolic-link" || strings.HasPrefix(t, "-") && !strings.HasPrefix(t, "--") && strings.ContainsAny(t, "ls") {
+			return true
+		}
+	}
+	return false
 }

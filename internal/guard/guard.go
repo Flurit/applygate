@@ -37,6 +37,9 @@ type Set struct {
 	// list): removing one cannot weaken the guard (RemovalTouches).
 	plantPats    map[string]bool
 	plantTargets map[string]bool
+	// dotGlob is set when the command turns on a shell option that makes a
+	// glob match names starting with "." (DotGlob).
+	dotGlob bool
 	// softTargets are guard files guarded only because the session or the
 	// git repository is rooted where they are, not by a config (Soft).
 	softTargets map[string]bool
@@ -289,7 +292,7 @@ func (s *Set) GlobTouches(pattern string) bool {
 	pat := canonicalGlob(pattern)
 	for _, t := range s.targets {
 		for a := t; ; a = path.Dir(a) {
-			if shellGlob(pat, a) {
+			if shellGlob(pat, a, s.dotGlob) {
 				return true
 			}
 			if a == "/" || a == "." || a == path.Dir(a) {
@@ -299,12 +302,12 @@ func (s *Set) GlobTouches(pattern string) bool {
 	}
 	if dir := path.Dir(pat); s.progDirs[dir] {
 		for n := range s.progNames {
-			if segMatch(path.Base(pat), n) {
+			if segMatch(path.Base(pat), n, s.dotGlob) {
 				return true
 			}
 		}
 		for _, pre := range s.progPrefixes {
-			if segMatch(path.Base(pat), pre+"a") {
+			if segMatch(path.Base(pat), pre+"a", s.dotGlob) {
 				return true
 			}
 		}
@@ -317,8 +320,15 @@ func (s *Set) GlobTouches(pattern string) bool {
 	base := path.Base(pat)
 	for _, p := range s.patterns {
 		if b := path.Base(p); !strings.ContainsAny(b, "*?[") && strings.HasPrefix(b, ".") {
-			if segMatch(base, b) {
+			if segMatch(base, b, false) {
 				return true
+			}
+			// With dotglob a plain * matches every such name: it counts
+			// where a file of that name is there to be matched.
+			if s.dotGlob && segMatch(base, b, true) {
+				if ms, _ := filepath.Glob(path.Join(path.Dir(pat), b)); len(ms) > 0 {
+					return true
+				}
 			}
 		}
 	}
@@ -580,25 +590,52 @@ var executable = sync.OnceValue(func() string {
 	return exe
 })
 
+// hostDirs are the directories an agent host or applygate keeps its hook
+// settings in. They exist to hold guard files, so a program handed one of
+// them whole (a mount, a restore, a sync) is handed the settings.
+var hostDirs = map[string]bool{".claude": true, ".codex": true, ".cursor": true, ".gemini": true, ".copilot": true, ".windsurf": true,
+	".codeium": true, ".devin": true, ".opencode": true, ".cline": true, ".clinerules": true, "applygate": true, "seatbelt": true}
+
+// HostDir reports whether p is such a directory and holds, or could hold, a
+// guard file.
+func (s *Set) HostDir(p string) bool {
+	if s == nil || !filepath.IsAbs(p) {
+		return false
+	}
+	return hostDirs[fold(filepath.Base(filepath.Clean(p)))] && s.Touches(p)
+}
+
+// DotGlob returns the set for a command that turns on dotglob (bash) or
+// globdots (zsh): a glob then matches names that start with a dot, so */*.json
+// reaches .claude/settings.json.
+func (s *Set) DotGlob() *Set {
+	if s == nil {
+		return nil
+	}
+	c := *s
+	c.dotGlob = true
+	return &c
+}
+
 // shellGlob matches an absolute path the way the shell expands a glob: one
 // segment per segment, and a segment starting with "." only when the
 // pattern's segment does too (no dotglob).
-func shellGlob(pattern, p string) bool {
+func shellGlob(pattern, p string, dot bool) bool {
 	pp := strings.Split(strings.Trim(pattern, "/"), "/")
 	ps := strings.Split(strings.Trim(p, "/"), "/")
 	if len(pp) != len(ps) {
 		return false
 	}
 	for i := range pp {
-		if !segMatch(pp[i], ps[i]) {
+		if !segMatch(pp[i], ps[i], dot) {
 			return false
 		}
 	}
 	return true
 }
 
-func segMatch(pat, seg string) bool {
-	if strings.HasPrefix(seg, ".") && !strings.HasPrefix(pat, ".") {
+func segMatch(pat, seg string, dot bool) bool {
+	if !dot && strings.HasPrefix(seg, ".") && !strings.HasPrefix(pat, ".") {
 		return false
 	}
 	ok, err := path.Match(pat, seg)

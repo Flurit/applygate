@@ -178,6 +178,9 @@ type Options struct {
 	// classify package's matcher); the files an interpreter body writes are
 	// resolved against its directory and checked with it.
 	ProtectedPath func(string) bool
+	// GuardGlob reports whether an absolute glob could match a guard file;
+	// a pattern an interpreter body holds as a string is checked with it.
+	GuardGlob func(string) bool
 }
 
 const maxFileSize = 512 << 10

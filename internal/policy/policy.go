@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -232,7 +233,7 @@ func SessionRoots(env map[string]string) []string {
 // ShellOptions returns the analyzer options for a command run in dir.
 func ShellOptions(cfg *config.Config, copt classify.Options, dir string, env map[string]string, read func(string) ([]byte, error)) shell.Options {
 	return shell.Options{Dir: dir, Env: env, Aliases: cfg.Aliases, Wrappers: cfg.ShellWrappers(), ReadFile: read, IsDir: isDir,
-		UnknownBase: copt.UnknownCwd && cfg.UnknownDirMostProtected(), ProtectedPaths: copt.ProtectedPaths, ProtectedPath: copt.Guard.Protected, GuardNeedles: copt.Guard.Needles(copt.Home)}
+		UnknownBase: copt.UnknownCwd && cfg.UnknownDirMostProtected(), ProtectedPaths: copt.ProtectedPaths, ProtectedPath: copt.Guard.Protected, GuardGlob: copt.Guard.GlobTouches, GuardNeedles: copt.Guard.Needles(copt.Home)}
 }
 
 func isDir(p string) bool {
@@ -251,6 +252,9 @@ func Decide(ev Event, cfg *config.Config, deps Deps) Decision {
 	}
 	copt := GuardOptions(cfg, deps.Env)
 	copt.UnknownCwd, copt.Cwd = !ev.DirKnown, ev.Cwd
+	if ev.Kind == KindShell && dotGlobOpt.MatchString(ev.Command) {
+		copt.Guard = copt.Guard.DotGlob()
+	}
 	var actions []classify.Action
 	var notes []string
 	switch ev.Kind {
@@ -280,6 +284,9 @@ func Decide(ev Event, cfg *config.Config, deps Deps) Decision {
 		}
 		if why := classify.UnknownGuardChange(res, ev.Command, ev.Cwd, copt); why != "" {
 			actions = append(actions, classify.Action{Class: classify.Tampering, Engine: "file", Command: ev.Command, Dir: ev.Cwd, Why: why})
+		}
+		if why := classify.SelfChange(res, ev.Command); why != "" {
+			actions = append(actions, classify.Action{Class: classify.Tampering, Engine: "applygate", Command: ev.Command, Dir: ev.Cwd, Why: why})
 		}
 		if cfg.StrictShapesOn() {
 			actions = append(actions, shapeActions(ev, res, deps, actions, copt)...)
@@ -748,3 +755,8 @@ func ctxOf(deps Deps) context.Context {
 	}
 	return context.Background()
 }
+
+// dotGlobOpt matches the shell options that make a glob match dot-names,
+// wherever the command names them (shopt -s dotglob, setopt globdots,
+// bash -O dotglob, GLOBIGNORE, which turns dotglob on when set).
+var dotGlobOpt = regexp.MustCompile(`(?i)\b(dotglob|glob_?dots|GLOBIGNORE)\b`)

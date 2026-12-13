@@ -29,8 +29,15 @@ func TestCDPATH(t *testing.T) {
 	if d := dirOf("cd local && terraform plan", env); d != filepath.Join(cwd, "local") {
 		t.Errorf("environment CDPATH, current directory first: %q", d)
 	}
-	if d := dirOf("CDPATH="+other+"; cd app && terraform plan", nil); d != "" {
-		t.Errorf("CDPATH set by the command: %q, want unknown", d)
+	// A value the command sets is followed as bash follows it.
+	if d := dirOf("CDPATH="+other+"; cd app && terraform plan", nil); d != filepath.Join(other, "app") {
+		t.Errorf("CDPATH set by the command: %q", d)
+	}
+	if d := dirOf("CDPATH="+other+" cd app && terraform plan", nil); d != filepath.Join(other, "app") {
+		t.Errorf("CDPATH set for the cd alone: %q", d)
+	}
+	if d := dirOf("CDPATH=$X; cd app && terraform plan", nil); d != "" {
+		t.Errorf("CDPATH with a value that is not known: %q, want unknown", d)
 	}
 	if d := dirOf("cd ./local && terraform plan", map[string]string{"CDPATH": other}); d != filepath.Join(cwd, "local") {
 		t.Errorf("./ is not searched: %q", d)

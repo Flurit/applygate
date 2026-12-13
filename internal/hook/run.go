@@ -2,6 +2,7 @@ package hook
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/Flurit/applygate/internal/gitx"
@@ -517,6 +518,32 @@ func Run(a Adapter, in io.Reader, opt Options) (out Output) {
 			}
 		}
 		if !known {
+			// Text a desktop-control tool types goes to whatever window
+			// has the keyboard, a terminal included: when it names an
+			// infrastructure program or a guard file it is judged as the
+			// command it would be there.
+			if text := typedText(ev.Tool, ev.Args); text != "" {
+				// A line break is the Enter key: the text is run, not only
+				// written, if a terminal has the keyboard.
+				names := infraWord.MatchString(text) || strings.ContainsAny(text, "\n\r")
+				if gcfg, err := config.Load(opt.UserConfig, ev.Cwd); err == nil && !names {
+					low := strings.ToLower(text)
+					copt := policy.GuardOptions(gcfg, opt.Env)
+					for _, n := range copt.Guard.Needles(copt.Home) {
+						if strings.Contains(low, n) {
+							names = true
+							break
+						}
+					}
+				}
+				if names {
+					ev.Kind, ev.Command, ev.DirKnown = policy.KindShell, text, false
+					known = true
+					mcpNote = fmt.Sprintf("MCP tool %s types text that ends a line, or names an infrastructure program or a guard file; judged as a command typed into a terminal", mcpmap.ToolName(ev.Tool))
+				}
+			}
+		}
+		if !known {
 			// Other MCP calls are recorded, not judged, so nothing about
 			// them may block: a broken repository config still logs (to
 			// the user-level or default log) and allows.
@@ -718,4 +745,29 @@ func safeMessage(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// typingTools are the names desktop-control servers give the tool that
+// types text at the keyboard.
+var typingTools = map[string]bool{"type": true, "type_text": true, "computer_type": true, "send_keys": true, "sendkeys": true,
+	"keyboard_type": true, "write_text": true, "xdotool_type": true}
+
+// typedText returns the text such a tool types, "" for any other tool and
+// for a browser's own typing tool, whose text goes into a page.
+func typedText(tool string, args json.RawMessage) string {
+	low := strings.ToLower(tool)
+	if !typingTools[strings.ToLower(mcpmap.ToolName(tool))] || strings.Contains(low, "browser") || strings.Contains(low, "chrome") ||
+		strings.Contains(low, "playwright") || strings.Contains(low, "puppeteer") {
+		return ""
+	}
+	var m map[string]any
+	if json.Unmarshal(args, &m) != nil {
+		return ""
+	}
+	for _, k := range []string{"text", "keys", "input", "value", "string"} {
+		if s, ok := m[k].(string); ok && strings.TrimSpace(s) != "" {
+			return s
+		}
+	}
+	return ""
 }

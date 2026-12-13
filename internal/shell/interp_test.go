@@ -107,7 +107,7 @@ func TestFileOnlyInterpreterBodies(t *testing.T) {
 		{"writes a shell start-up file", `python3 -c "open('/h/.bashrc','a').write('alias terraform=rm')"`, false, "names /h/.bashrc"},
 		{"writes a program file", `python3 -c "open('run.sh','w').write('terraform destroy')"`, false, "writes run.sh (not a repository configuration file)"},
 		{"writes into .git", `python3 -c "open('.git/hooks/pre-commit','w').write('terraform destroy')"`, false, "names .git/hooks"},
-		{"relative target resolved against the directory", `cd .claude && python3 -c "open('settings.json','w').write('{} # terraform')"`, false, "touches the guard file settings.json"},
+		{"relative target resolved against the directory", `cd .claude && python3 -c "open('settings.json','w').write('{} # terraform')"`, false, "names settings.json"},
 		{"relative target in an ordinary directory", `cd envs/prod && python3 -c "open('settings.json','w').write('{} # terraform')"`, true, ""},
 		{"node assembled guard name", `node -e "const fs=require('fs');const a='apply';const b='gate';const p='.'+a+b+'.yaml';/* terraform */fs.writeFileSync(p,'mode: observe');"`, false, "writeFileSync() writes to a path it builds at run time"},
 		{"node state file split across literals", `node -e "require('fs').writeFileSync('x.'+'tfstate','{}') // terraform"`, false, "names the state file x.tfstate"},
@@ -232,7 +232,10 @@ func TestFileOnlyInterpreterBodies(t *testing.T) {
 			t.Errorf("%s: want a problem, got none:\n%s", c.name, got)
 			continue
 		}
-		if !strings.Contains(r.Problems[0].Reason, "code mentions infrastructure") || !strings.Contains(r.Problems[0].Reason, c.reason) {
+		// A guard file named from the directory the code runs in is
+		// reported before the body is read as a file edit.
+		kind := strings.Contains(r.Problems[0].Reason, "code mentions infrastructure") || strings.Contains(r.Problems[0].Reason, "a guard file in the directory it runs in")
+		if !kind || !strings.Contains(r.Problems[0].Reason, c.reason) {
 			t.Errorf("%s: want reason containing %q, got %q", c.name, c.reason, r.Problems[0].Reason)
 		}
 	}
