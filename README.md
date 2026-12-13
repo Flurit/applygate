@@ -1,12 +1,13 @@
 # applygate
 
-**Stop coding agents from running `terraform destroy` in production.**
+**What can your coding agents reach in your cloud, and what have they already run?**
 
 [![Release](https://img.shields.io/github/v/release/Flurit/applygate)](https://github.com/Flurit/applygate/releases)
 [![CI](https://github.com/Flurit/applygate/actions/workflows/ci.yml/badge.svg)](https://github.com/Flurit/applygate/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/Flurit/applygate)](LICENSE)
 
-- **What it does:** before an AI coding agent runs a command, applygate checks it and answers **allow**, **ask** or **block**, with a reason the agent can act on. It covers Terraform, OpenTofu and Terragrunt, and the aws, gcloud, az, kubectl and helm CLIs.
+- **Look first:** `applygate scan` reads the sessions Claude Code and Codex already recorded on your machine. It reports which cloud credentials an agent there can read, which infrastructure commands the agents issued, and what applygate would decide on each. It needs no hook and no config, runs nothing, and sends nothing ([a sample report](docs/sample-scan.md)).
+- **Then decide:** if agents issue infrastructure commands with credentials that can change production, applygate can check each command before it runs and answer **allow**, **ask** or **block**, with a reason the agent can act on. It covers Terraform, OpenTofu and Terragrunt, and the aws, gcloud, az, kubectl and helm CLIs.
 - **Who it is for:** teams that let Claude Code, Codex or another coding agent work in infrastructure repositories.
 - **How:** it runs on your machine as the agent's pre-tool-call hook. Fixed rules decide, with no model involved by default, and nothing leaves your machine.
 - **No agents?** The same plan check runs in CI as a GitHub Action and comments on the pull request when a plan would destroy or replace a database. [See it on a demo pull request](https://github.com/Flurit/applygate-demo/pull/1), or [set it up](#beyond-agents).
@@ -18,17 +19,40 @@ applygate is pre-1.0, for macOS and Linux.
   <img src="docs/assets/demo.svg" alt="applygate blocking terraform destroy in prod, also when it is hidden in base64, while allowing a commit message that mentions it" width="820">
 </p>
 
-## Quick start
+## Start with a scan
 
 ```bash
 brew install Flurit/tap/applygate     # other ways to install: docs/install.md
-applygate scan                        # optional: look before you install a hook (below)
+applygate scan                        # the last 30 days of recorded sessions; installs nothing
+applygate scan --boundary             # also asks your cloud, read-only, what the credentials here can do
+```
+
+The report has two parts ([docs/scan.md](docs/scan.md), [a sample](docs/sample-scan.md)):
+
+- **What your agents can reach.** The credential files an agent that runs as you can read, and an assurance level from L0 (nothing but a hook would stand in the way) to L3. With `--boundary` it also says whether any of those credentials can change production without a person.
+- **What they did.** How many commands that change infrastructure the agents issued, such as an apply, a destroy, a state change or a cloud write, and what applygate would decide on each call today.
+
+**If the scan finds something:** agents issue infrastructure commands and the credentials can change production.
+
+- Close the credentials first: plan-only credentials for the agent, applies by a person or a pipeline ([credentials](docs/credentials.md)). That holds whatever a hook decides.
+- Install the hook to catch the mistakes that remain ([below](#install-the-hook)).
+- Put the plan check in the pipeline ([Beyond agents](#beyond-agents)).
+
+**If the scan finds nothing:**
+
+- No audited credential can change production: you do not need the hook to protect it. The plan check in CI may still be useful ([where it fits](docs/where-it-fits.md)).
+- No infrastructure command in the sessions read: a hook would have had nothing to stop so far. Run the scan again when agents start working in infrastructure repositories.
+
+To tell someone else what a scan found without showing them your work, `applygate scan --share` prints counts only.
+
+## Install the hook
+
+```bash
 cd your-infra-repo
 applygate init                        # .applygate.yaml for this repository, hooks for Claude Code and Codex, a user config if you have none
 applygate check "terraform -chdir=envs/prod destroy"
 ```
 
-- **Look first.** `applygate scan` needs no hook and no config. It reads the sessions Claude Code and Codex already recorded on your machine and shows what your agents can reach and what applygate would have decided on the calls they made. Nothing is run, and nothing leaves your machine ([docs/scan.md](docs/scan.md)).
 - **Using Codex?** Open it and run `/hooks` once to trust the new hook. Until you do, Codex skips it without saying so. `applygate doctor` tells you whether it will run.
 - **Two config files.** `.applygate.yaml` lists the repository's environments; commit it so your team shares it. It can only add protection, and after every edit a person runs `applygate trust`, so an agent cannot quietly relabel production. Your own settings, such as observe or enforce, live in `~/.config/applygate/config.yaml`.
 - **It starts in observe mode.** It logs what it would block and blocks nothing. That includes an agent editing or removing applygate itself, so try it where that is acceptable.
@@ -152,7 +176,7 @@ applygate makes no network calls by default, and logs decisions locally with sec
 - [Where it fits](docs/where-it-fits.md): next to pipelines, plan-only credentials, Sentinel and OPA, and who does not need it
 - [Install](docs/install.md): installer, Homebrew, Go, signature checks, the Claude Code plugin
 - [Configuration](docs/config.md) and [policy rules](docs/policy.md)
-- [Commands](docs/commands.md), [scan](docs/scan.md)
+- [Commands](docs/commands.md), [scan](docs/scan.md), [a sample scan report](docs/sample-scan.md)
 - [Agents](docs/hosts.md), [MCP servers](docs/mcp.md), [CI](docs/ci.md), [running alongside dcg](docs/alongside-dcg.md)
 - [Limits](docs/limits.md), [ways past it found so far](docs/bypasses.md), [threat model](docs/threat-model.md), [what has been tested](docs/capabilities.md)
 - [What 175 bypasses taught us](https://flurit.ai/blog/stop-ai-agents-terraform-destroy?utm_source=applygate&utm_medium=oss&utm_campaign=readme): why a list of dangerous commands is not enough, on the Flurit blog
