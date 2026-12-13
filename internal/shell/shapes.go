@@ -344,6 +344,11 @@ func sedRejects(s, why string) bool {
 	return strings.ContainsAny(s, "./") && len(c) == 1 && !strings.Contains("aibcdDeFgGhHlnNpPqQrRstTvwWxyz=#:{}!", c)
 }
 
+// SedScriptOnlyEdits reports whether a sed script runs no program and writes
+// no file of its own (no e, w or W command and no e or w flag), so that
+// nothing in its text is a path.
+func SedScriptOnlyEdits(s string) bool { return sedScript(s) == "" }
+
 // sedScript reads a sed script command by command.
 func sedScript(s string) string {
 	i := 0

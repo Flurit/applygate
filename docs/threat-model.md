@@ -61,6 +61,7 @@ How the paths are matched:
 - **Shell commands are judged by default-deny.** A program that names a guard file, or a guarded directory, is tampering unless it is on a short read-only list (`cat`, `head`, `ls`, `grep`, `diff`, `git status`/`log`/`diff`/`add`/`commit`, …). This does not depend on knowing how a program writes.
   - Words applygate cannot resolve count when their literal text names a guard file (`${HOME:-x}/.claude/settings.json`) or when they are a glob that could match one.
   - The cost: some reads outside the list are blocked too, such as `cp ~/.claude/settings.json /tmp` or `sed -n 1p .applygate.yaml`.
+  - Three kinds of word are not read as a local path, because they cannot be one: the script of an in-place `sed` (for a directory that holds a guard file only; a guard file it names still counts), the pattern of `--exclude` for `tar` and `rsync`, and the endpoint of `gh api`. Each counts only when it is certain which word it is ([limits.md](limits.md#self-protection)).
 - **Directories that hold a guard file count too.**
   - A program that writes, removes or extracts may not name such a directory. Moving, copying or extracting into it is blocked.
   - Removing it is blocked when a guard file under it exists and its loss can weaken the guard. Removing a directory that holds only Terraform providers, git hooks, MCP server lists, skills or other files that matter only for what is placed in them is not ([limits.md](limits.md)).

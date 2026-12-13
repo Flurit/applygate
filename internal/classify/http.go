@@ -43,6 +43,9 @@ func httpMutation(base Action, name string, args []shell.Word) (Action, bool) {
 		a.Engine = "http"
 		if len(pos) > 0 && pos[0] == "api" && method == "" && body {
 			method = "POST" // gh api sends a POST once it has fields or an input
+			if name == "gh" && ghGraphQLRead(args) {
+				return Action{}, false // a GraphQL query reads, though it is sent as a POST
+			}
 		}
 		switch {
 		case len(pos) > 0 && pos[0] == "api" && method == "DELETE",
@@ -93,6 +96,62 @@ func httpMutation(base Action, name string, args []shell.Word) (Action, bool) {
 		return a, true
 	}
 	return Action{}, false
+}
+
+// ghGraphQLRead reports whether a "gh api graphql" call certainly sends a
+// query and no mutation. Every word must be resolved, the call must be
+// "api graphql" followed only by fields (-f, -F, --raw-field, --field) and
+// known flags, no field may read a file or standard input (-F key=@file),
+// and there must be exactly one field named query, whose text does not
+// contain the word mutation anywhere: a document may hold several
+// operations, and another field (operationName) picks the one that runs.
+func ghGraphQLRead(args []shell.Word) bool {
+	if len(args) < 3 || args[0].Text != "api" || args[1].Text != "graphql" {
+		return false
+	}
+	queries := 0
+	field := func(kv string, typed bool) bool {
+		k, v, eq := strings.Cut(kv, "=")
+		if !eq || typed && strings.HasPrefix(v, "@") {
+			return false
+		}
+		if k == "query" {
+			queries++
+			return !strings.Contains(v, "mutation") && strings.TrimSpace(v) != ""
+		}
+		return true
+	}
+	for _, w := range args {
+		if !w.Resolved {
+			return false
+		}
+	}
+	flags := toSet("-i", "--include", "--paginate", "--silent", "--slurp", "--verbose")
+	for i := 2; i < len(args); i++ {
+		t := args[i].Text
+		ok := false
+		switch {
+		case flags[t]:
+			ok = true
+		case t == "-f" || t == "--raw-field" || t == "-F" || t == "--field":
+			if i+1 < len(args) {
+				ok = field(args[i+1].Text, t == "-F" || t == "--field")
+				i++
+			}
+		case strings.HasPrefix(t, "--raw-field="):
+			ok = field(strings.TrimPrefix(t, "--raw-field="), false)
+		case strings.HasPrefix(t, "--field="):
+			ok = field(strings.TrimPrefix(t, "--field="), true)
+		case strings.HasPrefix(t, "-f") && !strings.HasPrefix(t, "--"):
+			ok = field(t[2:], false)
+		case strings.HasPrefix(t, "-F") && !strings.HasPrefix(t, "--"):
+			ok = field(t[2:], true)
+		}
+		if !ok {
+			return false
+		}
+	}
+	return queries == 1
 }
 
 // httpRequestShape reads the request a curl, wget or httpie call sends: its
