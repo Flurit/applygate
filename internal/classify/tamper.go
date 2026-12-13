@@ -354,11 +354,6 @@ func namesGuard(name string, args []shell.Word, dir string, opt Options) string 
 	removes := removalOnly(name, args, dir, opt.Home)
 	script := sedScriptWord(name, args)
 	notLocal := wordsNotLocal(name, args)
-	for _, p := range placedDirs(name, args, dir, opt.Home) {
-		if opt.Guard.Touches(p) {
-			return p
-		}
-	}
 	for i, w := range args {
 		if notLocal[i] {
 			continue
@@ -463,7 +458,8 @@ func namesGuard(name string, args []shell.Word, dir string, opt Options) string 
 // read as a write next to one. A script counts only when it is certainly the
 // script and can only edit: every word is resolved, no option can carry a
 // script (a short cluster holding e or f, a long option starting --e or
-// --f), and it has no e, w or W command. Then it is the first operand. Where
+// --f), and it has no e, w or W command. Then it is the first operand, or
+// the word after a single -e that stands alone (sed -i -e SCRIPT FILE). Where
 // the first operand is an option's value instead (-l 5, or the suffix BSD
 // sed takes after -i), that word is returned and the script is still read
 // as paths, which only errs toward blocking. A guard file the script names
@@ -472,8 +468,9 @@ func sedScriptWord(name string, args []shell.Word) int {
 	if name != "sed" && name != "gsed" {
 		return -1
 	}
-	first, opts := -1, true
-	for i, w := range args {
+	first, given, opts := -1, -1, true
+	for i := 0; i < len(args); i++ {
+		w := args[i]
 		if !w.Resolved {
 			return -1
 		}
@@ -481,6 +478,14 @@ func sedScriptWord(name string, args []shell.Word) int {
 		switch {
 		case opts && t == "--":
 			opts = false
+		case opts && t == "-e":
+			// One script given with -e as a word of its own; a second -e,
+			// or any other spelling, is not followed.
+			if given >= 0 || i+1 >= len(args) || !args[i+1].Resolved {
+				return -1
+			}
+			i++
+			given = i
 		case opts && strings.HasPrefix(t, "--"):
 			if strings.HasPrefix(t, "--e") || strings.HasPrefix(t, "--f") {
 				return -1
@@ -492,6 +497,9 @@ func sedScriptWord(name string, args []shell.Word) int {
 		case first < 0:
 			first = i
 		}
+	}
+	if given >= 0 {
+		first = given // with -e every operand is a file
 	}
 	if first < 0 || !shell.SedScriptOnlyEdits(args[first].Text) {
 		return -1
@@ -814,6 +822,20 @@ func ghAPIEndpoint(args []shell.Word) int {
 		}
 	}
 	return -1
+}
+
+// placedGuard returns a directory the call fills (placedDirs) that holds or
+// could hold a guard file, or "".
+func placedGuard(name string, args []shell.Word, dir string, opt Options) string {
+	if opt.Guard == nil {
+		return ""
+	}
+	for _, p := range placedDirs(name, args, dir, opt.Home) {
+		if opt.Guard.Touches(p) {
+			return p
+		}
+	}
+	return ""
 }
 
 // placedDirs returns the directories a call fills with files that the call
