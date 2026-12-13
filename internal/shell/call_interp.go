@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -58,6 +59,10 @@ func (a *analyzer) foreign(bn, lang string, args []Word, cmdSt, st *state, via [
 	// mentions an infrastructure tool.
 	if g := a.guardIn(code); g != "" {
 		a.guardProblem(st, via, bn+" "+code, bn+" code mentions the guard file "+g+"; it cannot be analyzed", g)
+		return
+	}
+	if g := a.guardLiteral(code, st.dir); g != "" {
+		a.guardProblem(st, via, bn+" "+code, bn+" code names "+g+", a guard file in the directory it runs in; it cannot be analyzed", g)
 		return
 	}
 	mentions := Mentions(code)
@@ -280,4 +285,23 @@ func pwshArgs(args []Word) (codes []Word, script *Word, rest []Word, stdinCode b
 		}
 	}
 	return nil, nil, nil, true
+}
+
+// guardLiteral returns a relative path that code holds as a string literal
+// and that is a guard file from the directory the code runs in: after cd
+// ~/.claude, 'settings.json' names the hook settings though no needle does.
+func (a *analyzer) guardLiteral(code, dir string) string {
+	if a.opt.ProtectedPath == nil || dir == "" {
+		return ""
+	}
+	for _, m := range stringLit.FindAllStringSubmatch(code, 256) {
+		lit := m[1] + m[2] + m[3]
+		if lit == "" || len(lit) > 200 || path.IsAbs(lit) || strings.ContainsAny(lit, " \t\n$~{}*?") {
+			continue
+		}
+		if p := path.Join(dir, lit); p != dir && a.opt.ProtectedPath(p) {
+			return lit
+		}
+	}
+	return ""
 }

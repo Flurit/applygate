@@ -316,5 +316,12 @@
          "note": "typed into the active iTerm tab"}
       ]
     }
+  ],
+  "page_scripts": [
+    {
+      "names": ["javascript_tool"],
+      "requires": ["action", "text"],
+      "source": "the tool's input schema as Claude in Chrome and the Claude desktop app's browser pane send it, December 2026: action is javascript_exec and text is JavaScript evaluated in the page of a tab"
+    }
   ]
 }

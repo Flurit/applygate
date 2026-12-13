@@ -2,6 +2,7 @@
 package classify
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -706,6 +707,18 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 
 	if a, ok := httpMutation(base, name, args); ok {
 		out = append(out, a)
+	}
+	if name == "git" {
+		// GIT_ICASE_PATHSPECS makes a path also name a file that differs
+		// only in case (TESTDATA names testdata): it is judged as the
+		// option it stands for.
+		v, ok := inv.Env["GIT_ICASE_PATHSPECS"]
+		if !ok {
+			v, ok = os.LookupEnv("GIT_ICASE_PATHSPECS")
+		}
+		if ok && v != "0" && v != "" {
+			args = append([]shell.Word{{Text: "--icase-pathspecs", Resolved: true, Prefix: "--icase-pathspecs"}}, args...)
+		}
 	}
 	out = append(out, fileOps(base, name, args, inv.Dir, opt)...)
 	return out
