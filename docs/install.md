@@ -13,6 +13,12 @@ curl -fsSL https://raw.githubusercontent.com/Flurit/applygate/v0.9.1/install.sh 
 # Homebrew (checks the sha256 only, not the signature)
 brew install Flurit/tap/applygate
 
+# aqua (checks the sha256 and the cosign signature)
+aqua g -i Flurit/applygate && aqua i
+
+# mise, through its aqua backend
+mise use aqua:Flurit/applygate
+
 # Go
 go install github.com/Flurit/applygate/cmd/applygate@v0.9.1
 
@@ -20,7 +26,7 @@ go install github.com/Flurit/applygate/cmd/applygate@v0.9.1
 go build -o bin/applygate ./cmd/applygate
 ```
 
-The installer takes `APPLYGATE_VERSION` and `APPLYGATE_INSTALL_DIR`. Releases are built for macOS and Linux, amd64 and arm64.
+The installer takes `APPLYGATE_VERSION` and `APPLYGATE_INSTALL_DIR`. applygate joined the [aqua registry](https://github.com/aquaproj/aqua-registry) on 13 December 2026, so aqua and mise need a registry (or mise) release from after that date. Releases are built for macOS and Linux, amd64 and arm64.
 
 ## Set up a repository
 
