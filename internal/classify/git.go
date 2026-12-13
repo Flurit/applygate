@@ -185,28 +185,59 @@ func gitMagic(spec string) (path string, top bool) {
 //     a repository config further down, and a link may stand for one;
 //   - there is any option but -q and --quiet: --pathspec-from-file takes
 //     the paths from a file, and the others are not judged one by one.
+//
+// Without "--" the same holds for two or more words (git checkout go.mod
+// go.sum, git checkout main go.sum).
 func checkoutNamesPaths(rest []shell.Word, abs func(string) string) bool {
-	dashes, paths := false, 0
+	file := func(t string) bool {
+		if t == "" || strings.HasPrefix(t, ":") || strings.ContainsAny(t, "*?[\\") {
+			return false
+		}
+		fi, err := os.Lstat(abs(t))
+		return err == nil && fi.Mode().IsRegular()
+	}
+	dashes := false
+	var before, after []string
 	for _, w := range rest {
 		t := w.Text
 		switch {
 		case !w.Resolved:
 			return false
 		case dashes:
-			if t == "" || strings.HasPrefix(t, ":") || strings.ContainsAny(t, "*?[\\") {
-				return false
-			}
-			if fi, err := os.Lstat(abs(t)); err != nil || !fi.Mode().IsRegular() {
-				return false
-			}
-			paths++
+			after = append(after, t)
 		case t == "--":
 			dashes = true
-		case strings.HasPrefix(t, "-") && t != "-q" && t != "--quiet":
+		case strings.HasPrefix(t, "-"):
+			if t != "-q" && t != "--quiet" {
+				return false
+			}
+		default:
+			before = append(before, t)
+		}
+	}
+	paths := after
+	if !dashes {
+		// Without "--", two or more words: git reads the first as a
+		// commit when it names one and as a path otherwise, and the rest
+		// as paths. It switches branch only when given one word. A first
+		// word that is a directory could be a path that holds anything.
+		if len(before) < 2 {
+			return false
+		}
+		if fi, err := os.Lstat(abs(before[0])); err == nil && !fi.Mode().IsRegular() {
+			return false
+		}
+		paths = before[1:]
+	}
+	if len(paths) == 0 {
+		return false
+	}
+	for _, t := range paths {
+		if !file(t) {
 			return false
 		}
 	}
-	return dashes && paths > 0
+	return true
 }
 
 // gitOnlyChdir reports whether the words before a git subcommand are only

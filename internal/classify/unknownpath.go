@@ -2,6 +2,7 @@ package classify
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/Flurit/applygate/internal/shell"
@@ -50,6 +51,18 @@ func UnknownGuardChange(res *shell.Result, cmd, cwd string, opt Options) string 
 	if changer == "" {
 		return ""
 	}
+	// The root directory holds every guard file, and a lone slash is common
+	// in text that is no path: a sed address ('/```json/,/```/p' once the
+	// quotes are taken out), a // comment in a here-document. It counts
+	// only when some program of the command is given it as a word.
+	rootWord := false
+	for _, inv := range res.Invocations {
+		for _, w := range inv.Args {
+			if w.Resolved && strings.HasPrefix(w.Text, "/") && filepath.Clean(w.Text) == "/" {
+				rootWord = true
+			}
+		}
+	}
 	home := opt.Home
 	if home == "" {
 		home, _ = os.UserHomeDir()
@@ -67,6 +80,9 @@ func UnknownGuardChange(res *shell.Result, cmd, cwd string, opt Options) string 
 			continue
 		}
 		p := absPath(cwd, tok, home)
+		if !rootWord && strings.Trim(tok, "/") == "" {
+			continue
+		}
 		if strings.ContainsAny(tok, "*?[") {
 			if opt.Guard.GlobTouches(p) {
 				return changer + " changes paths it gets at run time, and this command names " + tok + ", which holds guard files"

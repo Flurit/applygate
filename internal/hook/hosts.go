@@ -232,6 +232,9 @@ var quietTools = toolSet(
 	// their text may mention a program without running it.
 	"update_plan", "EnterWorktree", "ExitWorktree", "ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "PushNotification",
 	"Artifact", "ArtifactComments", "ArtifactData", "LSP", "view_image", "ReadNotifications", "SuggestSkills", "SearchPlugins",
+	// A subagent's report to the agent that started it, and a file shown to
+	// the user: prose that may mention any program.
+	"SubagentHandback", "SendUserFile",
 )
 
 // infraWord matches the programs applygate judges, anywhere in a string.

@@ -101,6 +101,8 @@ func TestPlanningToolsMentioningAProgramAreOrdinaryWork(t *testing.T) {
 		{"EnterWorktree", `{"name":"terraform-fix"}`},
 		{"PushNotification", `{"message":"terraform apply finished"}`},
 		{"ScheduleWakeup", `{"delaySeconds":300,"prompt":"check on the helm release"}`},
+		{"SubagentHandback", `{"message":"Review complete. The runbook says never to run terraform destroy -auto-approve in envs/prod; .claude/settings.json was read, not changed."}`},
+		{"SendUserFile", `{"files":["report.md"],"caption":"the terraform destroy incident report","status":"normal"}`},
 		{"CronCreate", `{"cron":"0 9 * * *","prompt":"check terraform plan drift"}`},
 		{"Artifact", `{"action":"publish","description":"AWS cost dashboard for the docker fleet"}`},
 	} {

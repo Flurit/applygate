@@ -554,6 +554,11 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 	// writes, removes or extracts) a directory that holds one, is
 	// tampering unless it only reads. This does not depend on knowing how
 	// the program writes.
+	if p := placedGuard(name, args, inv.Dir, opt); p != "" {
+		a := base
+		a.Class, a.Engine, a.Why = Tampering, "file", name+" fills "+p+", which holds or could hold a guard file"
+		return append(out, a)
+	}
 	if p := namesGuard(name, args, inv.Dir, opt); p != "" {
 		a := base
 		a.Class, a.Engine, a.Why = Tampering, "file", name+" names guard file "+p+"; only reading it is allowed"
