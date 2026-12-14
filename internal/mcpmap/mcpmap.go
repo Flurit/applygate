@@ -28,6 +28,27 @@ var rulesJSON []byte
 // Table is the parsed rule set.
 type Table struct {
 	Servers []Server `json:"servers"`
+	// PageScripts are tools whose code runs in a browser page, not on the
+	// machine: a name that says "script" does not make them shell tools.
+	PageScripts []PageScript `json:"page_scripts,omitempty"`
+}
+
+// PageScript names a tool that runs JavaScript in a browser page.
+type PageScript struct {
+	Names []string `json:"names"`
+	// Requires are argument names that must be present, as a Tool's are.
+	Requires []string `json:"requires"`
+	Source   string   `json:"source"`
+}
+
+// pageScript reports a call that fits a PageScripts entry.
+func (t *Table) pageScript(tool string, args map[string]any) bool {
+	for _, p := range t.PageScripts {
+		if slices.Contains(p.Names, tool) && hasAll(args, p.Requires) {
+			return true
+		}
+	}
+	return false
 }
 
 // Server describes the judged tools of one MCP server.
@@ -117,6 +138,11 @@ func Rules() *Table { return &table }
 var placeholder = regexp.MustCompile(`\{([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)(\|kebab|\|raw|\|ascii)?(\.\.\.)?\}`)
 
 func (t *Table) validate() error {
+	for _, p := range t.PageScripts {
+		if len(p.Names) == 0 || len(p.Requires) == 0 || p.Source == "" {
+			return fmt.Errorf("page script without names, requires or source")
+		}
+	}
 	for _, s := range t.Servers {
 		if s.Name == "" || s.Source == "" {
 			return fmt.Errorf("server without name or source")
@@ -381,6 +407,19 @@ func genericShell(tool string, args map[string]any, parseErr error) (Result, boo
 	}
 	if !shellishName(tool) && !strong {
 		return Result{}, false
+	}
+	// A browser's page-script tool runs its text in a page. With a command
+	// argument it is still judged as the shell tool it may be.
+	if parseErr == nil && table.pageScript(tool, args) {
+		named := false
+		for _, k := range genericCommandArgs {
+			if _, ok := args[k]; ok {
+				named = true
+			}
+		}
+		if !named {
+			return Result{}, false
+		}
 	}
 	r := Result{Server: "a server applygate does not know", Note: "a shell tool name or command argument; judged as a shell command"}
 	if parseErr != nil {

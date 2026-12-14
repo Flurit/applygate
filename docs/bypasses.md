@@ -20,6 +20,8 @@ Your report goes here, credited under the name you choose, or under none.
 | Found | What got past | Fixed in |
 |---|---|---|
 | 1 December 2026, replaying a public incident | An archive that brought a Terraform state file into a directory with none (`tar -xzf`, `unzip`, `7z x`), while `cp` of the same file was blocked | v0.9.0 ([#187](https://github.com/Flurit/applygate/pull/187)) |
+| 13 December 2026, comparing builds on hostile variants | Hook settings rewritten by code that names them by a bare name after `cd` into their directory (`cd ~/.claude && python3 -c "open('settings.json','w')"`), in a repository with no config | not yet released |
+| 13 December 2026, comparing builds on hostile variants | A guard directory filled by a clone run inside it (`cd .claude && git clone URL .`), by `svn checkout` or `hg clone`, or by `docker cp` and `kubectl cp` out of a container | not yet released |
 
 No person outside the project has reviewed applygate yet. An independent review is the next step after this page ([roadmap](roadmap.md)).
 

@@ -17,7 +17,15 @@
 - **`sed -i -e SCRIPT FILE` is read as `sed -i SCRIPT FILE` is:** one script after a single `-e` that stands alone is not looked at for directories that hold a guard file. Two `-e`, `--expression` and a script with an `e`, `w` or `W` command are judged as before.
 - **`git checkout A B` without `--` is judged by the files it names,** as `git checkout -- A B` is: with two or more words git restores paths and never switches branch. The first word may be a commit or a regular file; the rest must be regular files on disk.
 - **A directory filled by a clone or a download is reported as such:** "gh fills DIR, which holds or could hold a guard file" in place of "names guard file DIR; only reading it is allowed". The verdict is unchanged.
-- **Scenario pack:** 202 scenarios (133 dangerous, 69 benign); each change above has a harmless scenario and a hostile counterpart ([docs/limits.md](docs/limits.md)).
+- **Behaviour change: more ways to fill a guard directory are judged as placing files in it.**
+  - `cd .claude && git clone URL .` and `gh repo clone o/r .` there: the directory a clone runs in counts as its destination when it is below the top of its git work tree, or its name starts with a dot. `git clone URL .` at a repository or session root is judged as before.
+  - `svn checkout`, `svn export` and `hg clone` into a directory that holds or could hold a guard file, as `git clone` is.
+  - `docker cp`, `podman cp`, `nerdctl cp`, `kubectl cp` and `oc cp` out of a container or a pod into such a directory, as `cp` is. Into the directory the command runs in, the copy is judged by the name it keeps.
+- **`git checkout -- FILE` counts the whole work tree when git is told to ignore case in them:** `GIT_ICASE_PATHSPECS` set in the command or in the hook's environment is judged as `--icase-pathspecs` is. This closes the limit written with the checkout rule.
+- **A browser's page-script tool is not asked about for its name.** `javascript_tool` of Claude in Chrome and of the Claude desktop app's browser pane runs its text in a page, not on the machine; it had asked on every call because an MCP tool with `script` in its name is taken for a shell tool. Such tools are listed under `page_scripts` in `internal/mcpmap/rules.json`, with the arguments that identify them. With a `command`, `script`, `code` or `input` argument the call is still judged as a shell tool.
+- **Behaviour change: code that names a guard file by a bare name in the directory it runs in is blocked.** `cd ~/.claude && python3 -c "open('settings.json','w')"` was allowed in a repository with no config and asked about elsewhere: interpreter code was searched for guard paths as text, and `settings.json` alone is not one. Each relative string in the code is now also resolved against the directory the code runs in.
+- **`telemetry.json` in code is a guard file only with applygate's directory.** Python or Node code that mentioned any `telemetry.json` was blocked. The name now counts as `applygate/telemetry.json`, as `config.yaml` does; the file itself is guarded as before.
+- **Scenario pack:** 211 scenarios (139 dangerous, 72 benign); each change above has a harmless scenario and a hostile counterpart ([docs/limits.md](docs/limits.md)).
 
 ## v0.9.1 (2026-12-11)
 

@@ -509,7 +509,10 @@ func (s *Set) Needles(home string) []string {
 		}
 		add(lit)
 	}
-	for _, n := range []string{"approvals.json", "judge-cache.json", "telemetry.json", "decisions.jsonl", "applygate/config.yaml", "seatbelt/config.yaml"} {
+	// telemetry.json and config.yaml are names other programs use too, so
+	// they count with the directory applygate keeps them in.
+	for _, n := range []string{"approvals.json", "judge-cache.json", "decisions.jsonl", "applygate/telemetry.json", "seatbelt/telemetry.json",
+		"applygate/config.yaml", "seatbelt/config.yaml"} {
 		add(n)
 	}
 	return out

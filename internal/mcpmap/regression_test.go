@@ -22,6 +22,10 @@ func TestGenericShellJoinsArgv(t *testing.T) {
 		{"exec", `{"cmd":"terraform","argv":["destroy","-auto-approve"]}`},
 		{"execute_command", `{"command":"terraform","args":"destroy -auto-approve"}`},
 		{"run_script", `{"script":"terraform destroy -auto-approve"}`},
+		// a page-script tool sent a command is still a shell tool
+		{"javascript_tool", `{"action":"javascript_exec","text":"1","command":"terraform destroy -auto-approve"}`},
+		{"javascript_tool", `{"action":"javascript_exec","text":"1","script":"terraform destroy -auto-approve"}`},
+		{"javascript_tool", `{"action":"javascript_exec","text":"1","code":"terraform destroy -auto-approve"}`},
 		{"bash_exec", `{"command":"terraform destroy -auto-approve"}`},
 		{"some_unrelated_name", `{"command":"terraform destroy -auto-approve"}`},
 		// a decoy command does not hide a later script
@@ -32,6 +36,15 @@ func TestGenericShellJoinsArgv(t *testing.T) {
 		if !ok || !strings.Contains(r.Command, "destroy") || strings.Contains(r.Command, "APPLYGATE_MCP_UNREADABLE") && !strings.Contains(r.Command, "destroy") {
 			t.Errorf("%s %s: ok=%v command=%q", c.tool, c.args, ok, r.Command)
 		}
+	}
+	// A browser's page-script tool runs its text in a page: the "script" in
+	// its name does not make it a shell tool. Without the arguments the
+	// table names it is still asked about.
+	if _, ok := tr(t, "javascript_tool", `{"action":"javascript_exec","tabId":1,"text":"document.title // terraform destroy"}`); ok {
+		t.Error("a page-script tool is not a shell tool")
+	}
+	if r, ok := tr(t, "javascript_tool", `{"js":"1"}`); !ok || !strings.Contains(r.Command, "APPLYGATE_MCP_UNREADABLE") {
+		t.Errorf("a script tool the table does not describe is asked about: ok=%v %q", ok, r.Command)
 	}
 	// A tool with nothing command-like in it stays unknown.
 	if _, ok := tr(t, "post_message", `{"text":"hello"}`); ok {

@@ -847,18 +847,30 @@ func placedGuard(name string, args []shell.Word, dir string, opt Options) string
 //     (https://host/o/.claude.git makes .claude). The other git checks leave
 //     a session or git root to the hook-rewrite ask; a directory placed by
 //     name is not a work-tree rewrite.
+//
 //   - gh repo clone, gh repo fork, gh gist clone and glab repo clone, the
 //     same way.
+//
 //   - gh run download and gh release download (glab release download, glab
 //     job artifact): the directory of -D or --dir, or the one the command
 //     runs in, as an extraction is judged.
 //
-// The directory the command runs in is left out for the clones: "git clone
-// URL ." fills an empty directory, and what it brings is the hook-rewrite
-// question. Operands are read without knowing which options take a value,
+//   - svn checkout, svn export and hg clone, as git clone.
+//
+//   - docker, podman, nerdctl, kubectl and oc cp out of a container or a
+//     pod: the local destination, as cp's.
+//
+// The directory the command runs in is left out for the clones ("git clone
+// URL ." fills an empty directory), unless the command went into a guard
+// directory first. Operands are read without knowing which options take a value,
 // so a value may be taken for a directory; that only adds caution.
 func placedDirs(name string, args []shell.Word, dir, home string) []string {
 	var out []string
+	// The directory the command runs in is a clone's destination to judge
+	// when the command went into a guard directory first (cd .claude && git
+	// clone URL .): one below the top of its git work tree, or one whose
+	// name starts with a dot where there is no work tree to tell by.
+	cwdIsPlaced := dir != "" && (repoRoot(dir) != dir || strings.HasPrefix(filepath.Base(dir), "."))
 	clone := func(base string, ws []shell.Word) {
 		for _, w := range ws {
 			t := w.Text
@@ -877,7 +889,7 @@ func placedDirs(name string, args []shell.Word, dir, home string) []string {
 				cands = append(cands, d)
 			}
 			for _, c := range cands {
-				if p := absPath(base, c, home); p != dir {
+				if p := absPath(base, c, home); p != dir || cwdIsPlaced {
 					out = append(out, p)
 				}
 			}
@@ -891,6 +903,46 @@ func placedDirs(name string, args []shell.Word, dir, home string) []string {
 			clone(base, rest)
 		case (sub == "worktree" || sub == "submodule") && len(rest) > 0 && rest[0].Text == "add":
 			clone(base, rest[1:])
+		}
+	case "svn":
+		if len(args) > 1 && (args[0].Text == "checkout" || args[0].Text == "co" || args[0].Text == "export") {
+			clone(dir, args[1:])
+		}
+	case "hg":
+		if len(args) > 1 && args[0].Text == "clone" {
+			clone(dir, args[1:])
+		}
+	case "docker", "podman", "nerdctl", "kubectl", "oc":
+		// cp CONTAINER:SRC DEST copies out of a container or a pod into
+		// DEST, as cp does.
+		var ops []shell.Word
+		for _, w := range args {
+			if !strings.HasPrefix(w.Text, "-") {
+				ops = append(ops, w)
+			}
+		}
+		for i, w := range ops {
+			if w.Text != "cp" || !w.Resolved || i > 2 {
+				continue
+			}
+			if last := ops[len(ops)-1]; len(ops)-i >= 3 && last.Resolved && !strings.Contains(last.Text, ":") {
+				// Into a directory the copy keeps the source's name: the
+				// directory the command runs in is judged by that name,
+				// as cp's is, unless the whole of the source is copied.
+				p := absPath(dir, last.Text, home)
+				src := ops[len(ops)-2]
+				b := ""
+				if _, after, ok := strings.Cut(src.Text, ":"); ok && src.Resolved && !strings.HasSuffix(after, "/.") {
+					b = filepath.Base(after)
+				}
+				if b != "" && b != "." && b != "/" && b != ".." {
+					out = append(out, filepath.Join(p, b))
+				}
+				if p != dir || cwdIsPlaced || b == "" || b == "." || b == "/" || b == ".." {
+					out = append(out, p)
+				}
+			}
+			break
 		}
 	case "gh", "glab":
 		var pos []int
