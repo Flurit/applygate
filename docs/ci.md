@@ -105,6 +105,70 @@ What it does not do:
 - **A saved plan can hold secret values in plain text.** The artifact lives one day and is readable by anyone who can read the repository's runs.
 - **The `sub` claim can differ.** GitHub documents another form for repositories created after 2026-07-15 or set to immutable subject claims: check the `sub` your repository sends before pinning.
 
+## GitLab CI
+
+A `.gitlab-ci.yml` with three jobs: `plan` makes the plan, `gate` judges it, and `apply` runs it on the default branch once someone starts it.
+
+```yaml
+variables:
+  TF_DIR: envs/prod
+  APPLYGATE_VERSION: v0.9.1
+
+stages: [plan, gate, apply]
+
+plan:
+  stage: plan
+  image:
+    name: hashicorp/terraform:1.17
+    entrypoint: [""]
+  script:
+    - cd "$TF_DIR"
+    - terraform init -input=false
+    - terraform plan -input=false -out=tfplan
+    - terraform show -json tfplan > tfplan.json
+  artifacts:
+    paths:
+      - $TF_DIR/tfplan
+      - $TF_DIR/tfplan.json
+      - $TF_DIR/.terraform.lock.hcl
+    expire_in: 1 day
+
+gate:
+  stage: gate
+  image: alpine:3.25
+  needs: [plan]
+  script:
+    - apk add --no-cache curl cosign
+    - curl -fsSL "https://raw.githubusercontent.com/Flurit/applygate/$APPLYGATE_VERSION/install.sh"
+      | APPLYGATE_VERIFY_SIGNATURE=require APPLYGATE_INSTALL_DIR=/usr/local/bin sh
+    - applygate plan-check --cwd "$TF_DIR" "$TF_DIR/tfplan.json"
+  allow_failure:
+    exit_codes: [4]   # ask: passes with a warning; block (3) and errors (2) fail
+
+apply:
+  stage: apply
+  image:
+    name: hashicorp/terraform:1.17
+    entrypoint: [""]
+  needs: [plan, gate]
+  environment: production
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  script:
+    - cd "$TF_DIR"
+    - terraform init -input=false
+    - terraform apply -input=false tfplan
+```
+
+- **The verdict.** `gate` exits 0 for allow, 4 for ask and 3 for block. An ask shows as a passed job with a warning, and its log lists what to read before starting `apply`. A block or an error fails `gate` and the pipeline, and `apply` cannot be started.
+- **The apply waits for a person** on every verdict. For applies that run unattended, remove `when: manual` and `allow_failure`: then only an allow reaches `apply`, and an ask fails the pipeline as a block does.
+- **The tier.** A runner has no trust store, so `plan-check` judges every directory protected and says so. Add `--trust-config` to read the checked-out `.applygate.yaml`, or `--tier standard` to set it. A merge request from a fork runs its pipeline with the fork's copy of that config.
+- **The install** takes `install.sh` and the release from the same tag, with the cosign signature required; Alpine's `cosign` package provides the check. Pin both with `APPLYGATE_VERSION`.
+- **Who can start `apply`:** anyone who can run a manual job on the default branch, unless `production` is a protected environment, which limits it to named people or roles. Keep the apply credentials in variables that are protected and scoped to that environment, so the `plan` job and merge-request pipelines cannot read them.
+- **The plan artifact** can hold secret values in plain text, and anyone who can read the project's jobs can download it for a day. Terraform refuses the saved plan if the state has changed since it was made.
+- **OpenTofu:** use an OpenTofu image and `tofu` in place of `terraform`.
+
 ## Any other CI
 
 `scripts/ci-plan-check.sh` is what the action runs and has no GitHub-specific
