@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Behaviour change: three more ways past the hook in a repository with no config, seen in the same matrix, are closed.**
+  - **A variable that makes programs load code asks:** `BASH_ENV=FILE bash -c …`, `ENV=FILE sh`, `LD_PRELOAD`, `LD_AUDIT`, `DYLD_INSERT_LIBRARIES`, `PYTHONSTARTUP`, `PERL5OPT`, `RUBYOPT`, `PROMPT_COMMAND`, `ZDOTDIR`, and `NODE_OPTIONS` with `--require`, `--import` or `--loader`. `ENV=prod` and `NODE_OPTIONS=--max-old-space-size=…` do not.
+  - **`nsenter` asks, and the command `nsenter` or `unshare` runs is judged.** `unshare -r sh -c 'rm .claude/settings.json'` was asked about in a configured repository and allowed elsewhere; it is blocked. With no command, the shell they start reads standard input, which is judged as a script.
+  - **Fetching a cluster's credentials selects it.** After `aws eks update-kubeconfig`, `gcloud container clusters get-credentials` or `az aks get-credentials`, a `kubectl` or `helm` call later in the same command is judged against that cluster (the `--alias` or `--context` given, else an unknown one), not the context on disk when the command started. The fetch alone is still allowed.
 - **Built with Go 1.27.5,** for GO-2026-7038 (memory use in `encoding/json` decoding), which Go 1.26 does not fix. `govulncheck` on the source finds no call to it; in binary mode it is reported for v0.9.1, whose binaries are built with Go 1.26.12. No rule, verdict, tier or default changes because of this.
 - **Behaviour change: fifteen ways past the hook, found by running hostile goals against a matrix of ways to write them, are closed.** None was reported from outside. The first three passed in a configured repository too; the rest passed where there is no `.applygate.yaml`, or through a tool call.
   - **A shell that `sudo -s`, `sudo -i`, `doas -s` or `su` starts reads its commands from standard input.** `echo 'terraform destroy' | sudo -s` was allowed in a production directory. The piped text is judged as a script; with no input the analysis can read, the call asks.

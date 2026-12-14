@@ -292,6 +292,21 @@ func (a *analyzer) processWrapper(c *callCtx) (handled bool) {
 		}
 		record()
 		return
+	case "nsenter", "unshare":
+		// nsenter [options] [command ...] and unshare [options] [command
+		// ...]: the trailing argv runs in other namespaces. With none, a
+		// shell is started, which reads standard input.
+		r := skipFlags(rest, map[string]bool{"-t": true, "--target": true, "-S": true, "--setuid": true, "-G": true, "--setgid": true,
+			"--map-user": true, "--map-group": true, "--map-users": true, "--map-groups": true, "--propagation": true,
+			"--kill-child": false, "-R": true, "--root": true, "--wd": true, "--wdns": true, "--mount-proc": false,
+			"--setgroups": true, "--monotonic": true, "--boottime": true, "--load-interp": true})
+		record()
+		if len(r) > 0 {
+			a.call(r, redirs, cmdSt, st, append(via, bn), depth+1, in)
+		} else {
+			a.call([]Word{{Text: "sh", Resolved: true, Prefix: "sh"}}, redirs, cmdSt, st, append(via, bn), depth+1, in)
+		}
+		return
 	case "chroot":
 		// chroot [options] newroot [command ...]; the trailing argv is a
 		// command that runs inside the new root. Skip options and newroot.
