@@ -414,6 +414,11 @@ func namesGuard(name string, args []shell.Word, dir string, opt Options) string 
 					}
 				case opt.Guard.Protected(p) || changes && i != script && opt.Guard.Touches(p):
 					return p
+				case !changes && !opensInEditor[name] && (part == w.Text || strings.HasPrefix(w.Text, part+":") || strings.Contains(w.Text, "="+part)) && opt.Guard.HostDir(p):
+					// A program that is not known to only read, given a
+					// host's settings directory whole: docker -v ~/.claude:/c,
+					// jj restore .claude, mount --bind DIR .claude.
+					return p
 				}
 			}
 			continue
@@ -984,3 +989,7 @@ func placedDirs(name string, args []shell.Word, dir, home string) []string {
 	}
 	return out
 }
+
+// opensInEditor are the programs that hand a path to a desktop application
+// for a person to look at.
+var opensInEditor = map[string]bool{"code": true, "cursor": true, "subl": true, "zed": true, "idea": true, "open": true, "xdg-open": true}

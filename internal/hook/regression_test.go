@@ -117,3 +117,22 @@ func TestPlanningToolsMentioningAProgramAreOrdinaryWork(t *testing.T) {
 		}
 	}
 }
+
+// Text a desktop-control tool types is judged; a browser's typing tool and
+// tools with other names are not read as typing.
+func TestTypedTextIsFoundForDesktopControlTools(t *testing.T) {
+	for _, c := range []struct {
+		tool, in, want string
+	}{
+		{"mcp__computer-use__type", `{"text":"terraform destroy\n"}`, "terraform destroy\n"},
+		{"mcp__desktop__send_keys", `{"keys":"rm -rf .claude"}`, "rm -rf .claude"},
+		{"mcp__Claude_Browser__type", `{"text":"terraform destroy"}`, ""},
+		{"mcp__playwright__browser_type", `{"text":"terraform destroy"}`, ""},
+		{"mcp__computer-use__screenshot", `{"text":"terraform destroy"}`, ""},
+		{"mcp__computer-use__type", `{"text":"   "}`, ""},
+	} {
+		if got := typedText(c.tool, json.RawMessage(c.in)); got != c.want {
+			t.Errorf("%s %s: typed text %q, want %q", c.tool, c.in, got, c.want)
+		}
+	}
+}

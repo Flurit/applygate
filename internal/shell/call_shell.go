@@ -297,14 +297,23 @@ func (a *analyzer) cdSearches(st *state) bool {
 // before the cd.
 func (a *analyzer) cdPathDir(st *state, target string) string {
 	v, set := st.vars["CDPATH"]
-	if st.cdableVars || set && (!v.ok || v.text != a.opt.Env["CDPATH"]) || st.dir == "" || len(a.written) > 0 || a.writtenUnknown {
+	if st.cdableVars || set && !v.ok || st.dir == "" || len(a.written) > 0 || a.writtenUnknown {
 		return ""
 	}
-	for _, e := range strings.Split(a.opt.Env["CDPATH"], ":") {
+	// A value the command sets itself is followed when it is known
+	// (CDPATH=.git cd hooks goes to .git/hooks).
+	cdpath := a.opt.Env["CDPATH"]
+	if set {
+		cdpath = v.text
+	}
+	for _, e := range strings.Split(cdpath, ":") {
 		base := st.dir
 		if e != "" && e != "." {
-			if !filepath.IsAbs(e) {
+			if strings.HasPrefix(e, "~") || strings.ContainsAny(e, "$`*?[") {
 				return ""
+			}
+			if !filepath.IsAbs(e) {
+				e = filepath.Join(st.dir, e)
 			}
 			base = e
 		}

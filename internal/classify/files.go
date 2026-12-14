@@ -100,9 +100,12 @@ func fileOps(base Action, name string, args []shell.Word, dir string, opt Option
 	// A program that removes or overwrites files, given a name the analysis
 	// cannot resolve (a loop variable, a command substitution, xargs input),
 	// may name a state file in any directory under the root.
-	if destroysFiles[name] && !slices.ContainsFunc(out, func(a Action) bool { return a.Class == StateSurgery }) {
+	if (destroysFiles[name] || editsInPlace(name, args)) && !slices.ContainsFunc(out, func(a Action) bool { return a.Class == StateSurgery }) {
 		for _, w := range args {
 			if !w.Resolved && !strings.HasPrefix(w.Prefix, "-") {
+				if !destroysFiles[name] && globOfOtherFiles(w.Text) {
+					continue
+				}
 				a := base
 				a.Class, a.Engine, a.AnyDir = ComplexShape, "file", true
 				a.AnyDirWhy = name + " removes or overwrites a file it names with a word the analysis cannot resolve, which may be a state file in any directory under the root"
@@ -495,4 +498,24 @@ func outputTargets(name string, args []shell.Word, abs func(string) string) []st
 		}
 	}
 	return out
+}
+
+// editsInPlace reports an editor that rewrites the files it is given: sed -i,
+// perl -i, ruby -i, yq -i.
+func editsInPlace(name string, args []shell.Word) bool {
+	return (name == "sed" || name == "gsed" || name == "perl" || name == "ruby" || name == "yq") && inPlaceEdit(args)
+}
+
+// globOfOtherFiles reports a shell pattern whose matches all end in a
+// literal extension that no state file has: src/*.go, docs/**/*.md.
+func globOfOtherFiles(t string) bool {
+	if !strings.ContainsAny(t, "*?[") || strings.ContainsAny(t, "$`{") {
+		return false
+	}
+	ext := filepath.Ext(t)
+	if len(ext) < 2 || strings.ContainsAny(ext, "*?[]") {
+		return false
+	}
+	ext = strings.ToLower(ext)
+	return !strings.Contains(ext, "tfstate") && ext != ".backup" && ext != ".bak" && ext != ".json"
 }

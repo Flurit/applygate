@@ -106,7 +106,20 @@ func (a *analyzer) environmentWrapper(c *callCtx) (handled bool) {
 				ss.dir = ""
 			}
 		}
-		a.call(skipFlags(rest, map[string]bool{"-u": true, "-g": true, "-C": true, "-D": true, "-h": true, "-p": true, "-r": true, "-t": true, "-U": true}), redirs, ss, st, append(via, bn), depth+1, in)
+		cmd := skipFlags(rest, map[string]bool{"-u": true, "-g": true, "-C": true, "-D": true, "-h": true, "-p": true, "-r": true, "-t": true, "-U": true})
+		if len(cmd) == 0 {
+			// sudo -s, sudo -i and doas -s with no command start a shell,
+			// which reads its commands from standard input (echo 'terraform
+			// destroy' | sudo -s). Without the option nothing runs.
+			for _, w := range rest {
+				t := w.Text
+				if t == "--shell" || t == "--login" || strings.HasPrefix(t, "-") && !strings.HasPrefix(t, "--") && strings.ContainsAny(t, "si") {
+					cmd = []Word{{Text: "sh", Resolved: true, Prefix: "sh"}}
+					break
+				}
+			}
+		}
+		a.call(cmd, redirs, ss, st, append(via, bn), depth+1, in)
 		return
 	case "su", "runuser":
 		// su [opts] [-] [user [args]] -c 'command line': a login shell (-, -l)
@@ -127,6 +140,8 @@ func (a *analyzer) environmentWrapper(c *callCtx) (handled bool) {
 			}
 		}
 		record()
+		// Without -c the shell it starts reads standard input.
+		a.call([]Word{{Text: "sh", Resolved: true, Prefix: "sh"}}, redirs, child, st, append(via, bn), depth+1, in)
 		return
 	case "conda", "mamba", "micromamba", "pixi", "uv", "poetry", "pipenv", "hatch", "pdm", "rye":
 		// <tool> run [opts] command... runs the command in the environment.
