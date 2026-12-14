@@ -348,11 +348,29 @@ func selects(inv shell.Invocation) ([]string, string, bool) {
 		if len(pos) >= 3 && pos[0] == "config" && pos[1] == "use-context" {
 			return []string{"kubectl", "helm"}, val(2), true
 		}
+	case "aws":
+		// Fetching a cluster's credentials makes it the current context,
+		// under the alias given or a name made from the cluster's.
+		if len(pos) >= 2 && pos[0] == "eks" && pos[1] == "update-kubeconfig" {
+			if v := flagValue(inv.Args[1:], "--alias"); v != "" {
+				return []string{"kubectl", "helm"}, v, true
+			}
+			return []string{"kubectl", "helm"}, "?", true
+		}
 	case "gcloud":
 		if len(pos) >= 4 && pos[0] == "config" && pos[1] == "set" && pos[2] == "project" {
 			return []string{"gcloud"}, val(3), true
 		}
+		if len(pos) >= 3 && pos[0] == "container" && pos[2] == "get-credentials" {
+			return []string{"kubectl", "helm"}, "?", true
+		}
 	case "az":
+		if len(pos) >= 2 && pos[0] == "aks" && pos[1] == "get-credentials" {
+			if v := flagValue(inv.Args[1:], "--context"); v != "" {
+				return []string{"kubectl", "helm"}, v, true
+			}
+			return []string{"kubectl", "helm"}, "?", true
+		}
 		if len(pos) >= 2 && pos[0] == "account" && pos[1] == "set" {
 			if v := flagValue(inv.Args[1:], "--subscription"); v != "" {
 				return []string{"az"}, v, true

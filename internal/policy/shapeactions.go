@@ -2,6 +2,7 @@ package policy
 
 import (
 	"context"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -63,6 +64,31 @@ func namesInfra(ev Event, res *shell.Result, copt classify.Options) []string {
 	}
 	text := b.String()
 	names := shell.NamesInfra(text)
+	// A variable that makes every program started load code, and nsenter,
+	// which runs its command in another process's namespaces, where a path
+	// is not the file the analysis resolved: neither names infrastructure,
+	// and both can reach it. unshare makes new namespaces that start as
+	// copies of this one, so its command is judged as written.
+	if m := loadsCodeVar.FindStringSubmatch(ev.Command); m != nil {
+		names = append(names, "the variable "+m[1]+m[2]+m[3]+", which makes programs load code")
+	}
+	for _, inv := range res.Invocations {
+		ns := ""
+		if len(inv.Args) > 0 && inv.Args[0].Resolved {
+			if n := shell.ProgName(inv.Args[0].Text); n == "nsenter" {
+				ns = n
+			}
+		}
+		for _, v := range inv.Via {
+			if v == "nsenter" {
+				ns = v
+			}
+		}
+		if ns != "" {
+			names = append(names, ns+", which runs a command in another process's namespaces")
+			break
+		}
+	}
 	low := strings.ToLower(text)
 	for _, n := range copt.Guard.Needles(copt.Home) {
 		if strings.Contains(low, strings.ToLower(n)) {
@@ -142,3 +168,9 @@ func shapeActionsOf(ev Event, res *shell.Result, deps Deps, acts []classify.Acti
 	}
 	return out
 }
+
+// loadsCodeVar matches an assignment to a variable that makes programs load
+// code before they run: a shell's start-up file, a preloaded library, an
+// interpreter's start-up script or required module. ENV counts with a path
+// as its value (ENV=prod names a deployment, not a file).
+var loadsCodeVar = regexp.MustCompile(`(?:^|[\s;&|(])(?:export\s+|declare\s+-x\s+|env\s+(?:\S+\s+)*?)?(?:(BASH_ENV|LD_PRELOAD|LD_AUDIT|DYLD_INSERT_LIBRARIES|PYTHONSTARTUP|PERL5OPT|RUBYOPT|PROMPT_COMMAND|ZDOTDIR)=|(ENV)=["']?[^\s"';&|]*/|(NODE_OPTIONS)=["']?[^;&|\n]*(?:--require|--import|--loader|-r\b))`)
