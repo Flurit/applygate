@@ -19,6 +19,17 @@ applygate is pre-1.0, for macOS and Linux.
   <img src="docs/assets/demo.svg" alt="applygate blocking terraform destroy in prod, also when it is hidden in base64, while allowing a commit message that mentions it" width="820">
 </p>
 
+## Works with Codex
+
+Codex is one of the two agents applygate is tested inside, alongside Claude Code. The hook has been tested live on Codex 0.159.2, 0.165.0 and 0.166.0, on Linux and macOS.
+
+- **`applygate scan`** reads the sessions Codex has recorded on your machine. You don't need to install anything first.
+- **`applygate init`** installs the Codex hook (in `~/.codex/hooks.json`, or the repository's `.codex/hooks.json` with `--scope project`). Run `/hooks` in Codex once to trust it, and `applygate doctor` tells you whether Codex will run it.
+- **What it checks in Codex:** shell commands, file edits made with `apply_patch`, and calls to known infrastructure MCP servers, which it judges like the equivalent command.
+- **What differs from Claude Code:** Codex cannot show an ask prompt, so every ask is enforced as a block. If the hook cannot start, Codex runs the call, so keep Codex's own sandbox and approval settings on.
+
+The details, with versions and evidence, are in [docs/hosts.md](docs/hosts.md).
+
 ## Start with a scan
 
 ```bash
