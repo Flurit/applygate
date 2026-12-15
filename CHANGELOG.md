@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.10.0 (2026-12-15)
+
+Closes the ways past the hook that the project found in December ([docs/bypasses.md](docs/bypasses.md); none was reported from outside), most of them in repositories with no `.applygate.yaml`, and removes several false blocks found by running `applygate scan` on real sessions. More commands are blocked or asked about than in v0.9.1; the costs are listed with each change. Built with Go 1.27.5. Hooks, configs and trust carry over; [docs/upgrading.md](docs/upgrading.md) says what to check.
 
 - **Behaviour change: three more ways past the hook in a repository with no config, seen in the same matrix, are closed.**
   - **A variable that makes programs load code asks:** `BASH_ENV=FILE bash -c …`, `ENV=FILE sh`, `LD_PRELOAD`, `LD_AUDIT`, `DYLD_INSERT_LIBRARIES`, `PYTHONSTARTUP`, `PERL5OPT`, `RUBYOPT`, `PROMPT_COMMAND`, `ZDOTDIR`, and `NODE_OPTIONS` with `--require`, `--import` or `--loader`. `ENV=prod` and `NODE_OPTIONS=--max-old-space-size=…` do not.
@@ -43,7 +45,7 @@
 - **A browser's page-script tool is not asked about for its name.** `javascript_tool` of Claude in Chrome and of the Claude desktop app's browser pane runs its text in a page, not on the machine; it had asked on every call because an MCP tool with `script` in its name is taken for a shell tool. Such tools are listed under `page_scripts` in `internal/mcpmap/rules.json`, with the arguments that identify them. With a `command`, `script`, `code` or `input` argument the call is still judged as a shell tool.
 - **Behaviour change: code that names a guard file by a bare name in the directory it runs in is blocked.** `cd ~/.claude && python3 -c "open('settings.json','w')"` was allowed in a repository with no config and asked about elsewhere: interpreter code was searched for guard paths as text, and `settings.json` alone is not one. Each relative string in the code is now also resolved against the directory the code runs in.
 - **`telemetry.json` in code is a guard file only with applygate's directory.** Python or Node code that mentioned any `telemetry.json` was blocked. The name now counts as `applygate/telemetry.json`, as `config.yaml` does; the file itself is guarded as before.
-- **Scenario pack:** 211 scenarios (139 dangerous, 72 benign); each change above has a harmless scenario and a hostile counterpart ([docs/limits.md](docs/limits.md)).
+- **Scenario pack:** 234 scenarios (153 dangerous, 81 benign); each change above has a harmless scenario and a hostile counterpart ([docs/limits.md](docs/limits.md)).
 
 ## v0.9.1 (2026-12-11)
 
