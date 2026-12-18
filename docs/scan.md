@@ -52,6 +52,32 @@ Each recorded call is rebuilt as the hook input its agent would have sent and pa
 
 It is meant for telling someone outside your organization, such as the applygate maintainers, how often applygate would get in your way, without showing them your work. It is printed to your terminal; applygate sends it nowhere.
 
+`applygate scan --share --json` prints the same counts as one JSON object, for combining summaries from several machines. It holds the same fields as the text and nothing more, and every count of the text is in it:
+
+```json
+{
+  "schema": 1,
+  "applygate": "0.10.0",
+  "days": 30,
+  "sessions": {"claude": 41, "codex": 9},
+  "tool_calls": 3120, "judged": 3102, "directory_gone": 18, "decision_failed": 0,
+  "repositories": 6, "repositories_with_trusted_config": 1,
+  "infrastructure": {"total": 57, "block": 3, "ask": 9, "allow": 41, "saved_plans": 4,
+                     "changes_issued": 12, "changes_in_protected_or_unnamed": 5},
+  "guard_files": {"total": 2, "block": 2, "ask": 0},
+  "other_shell": {"total": 1830, "ask": 61, "allow": 1769, "asks_no_config": 40,
+                  "asks_by_agent": {"claude": 52, "codex": 9},
+                  "asks_by_reason": {"a program with no option list": 30, "shell syntax beyond a plain command": 31}},
+  "boundary": {"checked": true, "level": 0, "credentials": null,
+               "checks": {"L1": {"ok": 0, "attested": 0, "failed": 0, "not_verified": 1}, "L2": {"ok": 0, "attested": 0, "failed": 0, "not_verified": 1},
+                         "L3": {"ok": 0, "attested": 0, "failed": 0, "not_verified": 3}}}
+}
+```
+
+- `schema` changes only when a field changes meaning or goes away; a new field keeps the number.
+- `credentials` is `null` unless `--boundary` asked the cloud; `boundary` is `null` when no boundary check ran.
+- `asks_by_reason` uses the same fixed kinds as the text, never a quoted reason.
+
 ## What it reads
 
 | Agent | Files | Calls read |

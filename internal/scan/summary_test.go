@@ -2,6 +2,7 @@ package scan
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -424,5 +425,40 @@ func TestShareCarriesNoSteps(t *testing.T) {
 	}
 	if !strings.Contains(out, "boundary           L0 of L3") {
 		t.Errorf("the shared summary lost the level:\n%s", out)
+	}
+}
+
+// The JSON of --share --json holds the same counts as its text, with audited
+// credentials when the cloud was asked, and no step or credential name.
+func TestShareJSONCarriesCountsOnly(t *testing.T) {
+	x := &Exposure{Audited: true, CredsOK: 2, CredsFail: 1, Checks: []Check{{1, "not verified", "no managed install"}, {2, "FAIL", "aws profile acme-prod-admin: allowed without MFA"}},
+		Steps: &Steps{Header: "Steps to L2", Items: []Step{{Level: 2, Title: "Give the agent a read-only AWS role", Subjects: []string{"aws profile acme-prod-admin"}}}}}
+	s := Summary{Stats: Stats{Sessions: map[string]int{"claude": 3}, Calls: 7}, Exposure: x}
+	var b bytes.Buffer
+	if err := s.RenderShareJSON(&b, RenderOptions{Version: "0.10.0", Days: 30}); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	var r ShareReport
+	if err := json.Unmarshal(b.Bytes(), &r); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if r.Schema != ShareSchema || r.Applygate != "0.10.0" || r.Sessions["claude"] != 3 || r.Sessions["codex"] != 0 || r.ToolCalls != 7 {
+		t.Errorf("header: %+v", r)
+	}
+	if bd := r.Boundary; bd == nil || !bd.Checked || bd.Credentials == nil || bd.Credentials.OK != 2 || bd.Credentials.Fail != 1 ||
+		bd.Checks["L1"].NotVerified != 1 || bd.Checks["L2"].Failed != 1 || bd.Checks["L3"] != (ShareChecks{}) {
+		t.Errorf("boundary: %+v", r.Boundary)
+	}
+	for _, bad := range []string{"acme-prod-admin", "Steps to", "read-only AWS role", "MFA", "managed install"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("the shared JSON holds %q:\n%s", bad, out)
+		}
+	}
+	// The text is made from the same counts.
+	var txt bytes.Buffer
+	s.RenderShare(&txt, RenderOptions{Version: "0.10.0", Days: 30})
+	if !strings.Contains(txt.String(), "credentials audited: 2 with no destructive path to production, 1 with one") {
+		t.Errorf("text and JSON disagree:\n%s", txt.String())
 	}
 }

@@ -277,11 +277,56 @@ func TestScanShareHoldsCountsOnly(t *testing.T) {
 			t.Errorf("the summary to share holds %q:\n%s", leak, got)
 		}
 	}
-	// --json is the judged calls and takes neither option.
-	if code := run([]string{"scan", "--json", "--share"}, nil, &out, &errb); code != 2 {
-		t.Errorf("--json with --share: exit %d, want 2", code)
-	}
+	// --json alone is the judged calls and takes no --boundary.
 	if code := run([]string{"scan", "--json", "--boundary"}, nil, &out, &errb); code != 2 {
 		t.Errorf("--json with --boundary: exit %d, want 2", code)
+	}
+
+	// --share --json is the same counts as one JSON object, with its schema.
+	out.Reset()
+	if code := run([]string{"scan", "--share", "--json"}, nil, &out, &errb); code != 0 {
+		t.Fatalf("--share --json: exit %d: %s", code, errb.String())
+	}
+	js := out.String()
+	var r struct {
+		Schema         int            `json:"schema"`
+		Days           int            `json:"days"`
+		Sessions       map[string]int `json:"sessions"`
+		Repositories   int            `json:"repositories"`
+		Infrastructure struct {
+			Total, Block     int
+			SavedPlans       int `json:"saved_plans"`
+			Changes          int `json:"changes_issued"`
+			ChangesProtected int `json:"changes_in_protected_or_unnamed"`
+		} `json:"infrastructure"`
+		OtherShell struct {
+			Total, Ask   int
+			AsksByReason map[string]int `json:"asks_by_reason"`
+		} `json:"other_shell"`
+		Boundary *struct {
+			Checked     bool
+			Level       int
+			Credentials *struct{} `json:"credentials"`
+		} `json:"boundary"`
+	}
+	if err := json.Unmarshal([]byte(js), &r); err != nil {
+		t.Fatalf("not one JSON object: %v\n%s", err, js)
+	}
+	if r.Schema != 1 || r.Days != 30 || r.Sessions["claude"] != 1 || r.Sessions["codex"] != 1 || r.Repositories != 1 {
+		t.Errorf("header counts: %+v", r)
+	}
+	if in := r.Infrastructure; in.Total != 5 || in.Block != 4 || in.SavedPlans != 1 || in.Changes != 5 || in.ChangesProtected != 5 {
+		t.Errorf("infrastructure: %+v", in)
+	}
+	if sh := r.OtherShell; sh.Total != 2 || sh.Ask != 1 || sh.AsksByReason["shell syntax beyond a plain command"] != 1 {
+		t.Errorf("other shell: %+v", sh)
+	}
+	if b := r.Boundary; b == nil || !b.Checked || b.Level != 0 || b.Credentials != nil {
+		t.Errorf("boundary: %+v", b)
+	}
+	for _, leak := range []string{home, "/infra", "terraform", "kubectl", "payments", "envs", "~/", ".aws", "Steps to", "read-only AWS role"} {
+		if strings.Contains(js, leak) {
+			t.Errorf("the JSON to share holds %q:\n%s", leak, js)
+		}
 	}
 }
