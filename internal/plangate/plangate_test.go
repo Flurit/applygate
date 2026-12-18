@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,6 +36,36 @@ func rules(t *testing.T, r *Result) map[string]preflight.Severity {
 		out[f.Rule] = f.Severity
 	}
 	return out
+}
+
+// evidence joins the evidence lines of the finding with the given rule.
+func evidence(r *Result, rule string) string {
+	for _, f := range r.Findings {
+		if f.Rule == rule {
+			return strings.Join(f.Evidence, "\n")
+		}
+	}
+	return ""
+}
+
+// TestRealPlanUnsetDeletionProtection judges a plan made by Terraform 1.17.3
+// with the AWS provider 6.75.0: an aws_db_instance with skip_final_snapshot
+// and no deletion_protection, which the provider leaves null.
+func TestRealPlanUnsetDeletionProtection(t *testing.T) {
+	js, err := os.ReadFile("../../testdata/real_plan/create_db_unset_protection.show.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Evaluate(Input{PlanJSON: js, MaxDestroy: 0}, DefaultRules())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, ok := rules(t, res)["stateful-unprotected-create"]; !ok || s != preflight.High {
+		t.Fatalf("want High stateful-unprotected-create, got %+v", res.Findings)
+	}
+	if _, ok := rules(t, res)["stateful-create-note"]; ok {
+		t.Fatalf("the create must not be only noted: %+v", res.Findings)
+	}
 }
 
 func TestRules(t *testing.T) {
@@ -178,6 +209,42 @@ func TestUnprotectedStatefulCreate(t *testing.T) {
 	}
 	if _, ok := sev3["stateful-create-note"]; ok {
 		t.Fatalf("protected create should not be noted: %+v", res3.Findings)
+	}
+
+	// Deletion protection left unset counts as off: the AWS provider sends
+	// null, and AWS creates the database unprotected.
+	for _, typ := range []string{"aws_db_instance", "aws_rds_cluster"} {
+		unset, _ := Evaluate(Input{MaxDestroy: -1, PlanJSON: planJSON(
+			rc{typ + ".d", typ, []string{"create"}, nil,
+				map[string]any{"deletion_protection": nil, "skip_final_snapshot": true}},
+		)}, R)
+		if s, ok := rules(t, unset)["stateful-unprotected-create"]; !ok || s != preflight.High {
+			t.Fatalf("%s: unset deletion protection with the snapshot skipped should ask: %+v", typ, unset.Findings)
+		}
+		if ev := evidence(unset, "stateful-unprotected-create"); !strings.Contains(ev, "deletion protection not set (off)") {
+			t.Fatalf("%s: evidence should say the protection is not set: %q", typ, ev)
+		}
+	}
+	absent, _ := Evaluate(Input{MaxDestroy: -1, PlanJSON: planJSON(
+		rc{"aws_db_instance.d", "aws_db_instance", []string{"create"}, nil,
+			map[string]any{"skip_final_snapshot": false}},
+	)}, R)
+	if s, ok := rules(t, absent)["stateful-create-note"]; !ok || s != preflight.Info {
+		t.Fatalf("absent deletion protection with a final snapshot kept should be noted: %+v", absent.Findings)
+	}
+	if _, ok := rules(t, absent)["stateful-unprotected-create"]; ok {
+		t.Fatalf("a final snapshot kept must not ask: %+v", absent.Findings)
+	}
+
+	// Known only after apply: neither on nor off, so no ask; the note says so.
+	unknownPlan := []byte(`{"format_version":"1.2","resource_changes":[{"address":"aws_db_instance.d","mode":"managed","type":"aws_db_instance","name":"d",
+		"change":{"actions":["create"],"before":null,"after":{"skip_final_snapshot":true},"after_unknown":{"deletion_protection":true}}}]}`)
+	unknown, _ := Evaluate(Input{MaxDestroy: -1, PlanJSON: unknownPlan}, R)
+	if _, ok := rules(t, unknown)["stateful-unprotected-create"]; ok {
+		t.Fatalf("an unknown deletion protection must not count as off: %+v", unknown.Findings)
+	}
+	if ev := evidence(unknown, "stateful-create-note"); !strings.Contains(ev, "known only after apply") {
+		t.Fatalf("note should say the protection is known only after apply: %q", ev)
 	}
 
 	// A non-database stateful resource (e.g. S3 with force_destroy) is no longer
