@@ -392,7 +392,7 @@ When the analysis cannot follow where a command runs, or stops, the command is j
 
 ### Managed install
 
-- **Untested parts.** The Claude Code managed settings keys are from its docs and have not been tested live. Nor has whether `claude --bare` or `CLAUDE_CODE_SIMPLE` skip managed hooks. The Codex `requirements.toml` snippet is printed, not written, and not tested live. Windows is not supported.
+- **Untested parts.** The Claude Code managed settings have been tested live on Linux only, with the agent running as root (Claude Code 2.1.352: the drop-in is read, its hook blocks, `allowManagedHooksOnly` turns a project hook off; [managed.md](managed.md)). `disableBypassPermissionsMode` and macOS are not tested, nor is whether `claude --bare` or `CLAUDE_CODE_SIMPLE` skip managed hooks. The Codex `requirements.toml` snippet is printed, not written, and not tested live. Windows is not supported.
 - **Loosening settings in the user config are ignored** under a managed install. They belong in the system config.
 - **A Homebrew or user-installed engine** makes every saved plan unverifiable under a managed install, until the system config names a root-owned one in `plan_gate.engines`.
 - **Some of applygate's messages name `sudo` without its full path.** Under a managed install, run `/usr/bin/sudo` ([managed.md](managed.md)), which also lists what a managed install does not cover.
