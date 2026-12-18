@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "applygate"
+version = "0.0.1"
+description = "Name reserved for applygate (https://github.com/Flurit/applygate). This package runs nothing; it prints how to install applygate."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.8"
+authors = [{ name = "Flurit" }]
+
+[project.urls]
+Homepage = "https://github.com/Flurit/applygate"
+Source = "https://github.com/Flurit/applygate/tree/main/packaging/pypi-placeholder"
+
+[project.scripts]
+applygate = "applygate_placeholder:main"

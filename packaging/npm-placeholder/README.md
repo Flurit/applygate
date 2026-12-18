@@ -1,0 +1,11 @@
+# applygate (name reserved)
+
+applygate is not published on npm yet. This package only reserves the name
+for the applygate project (https://github.com/Flurit/applygate) and runs nothing else.
+
+Install applygate with one of:
+  brew install Flurit/tap/applygate
+  go install github.com/Flurit/applygate/cmd/applygate@latest
+or see https://github.com/Flurit/applygate/blob/main/docs/install.md
+
+This package has no dependencies and no install scripts. Its only file prints the text above and exits 1.
