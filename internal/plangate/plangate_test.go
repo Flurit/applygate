@@ -68,6 +68,36 @@ func TestRealPlanUnsetDeletionProtection(t *testing.T) {
 	}
 }
 
+// TestRealPlanGCP reads a plan made by Terraform 1.17.3 with the google
+// provider 8.12.0: a Cloud SQL instance with deletion protection turned
+// off, a Redis instance with the setting removed (which the provider still
+// treats as on) and a bucket with force_destroy destroyed.
+func TestRealPlanGCP(t *testing.T) {
+	js, err := os.ReadFile("../../testdata/real_plan/gcp_update_destroy.show.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Evaluate(Input{PlanJSON: js, MaxDestroy: -1}, DefaultRules())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := rules(t, res)["stateful-destroyed"]; s != preflight.Critical {
+		t.Fatalf("want critical stateful-destroyed, got %+v", res.Findings)
+	}
+	ev := evidence(res, "protection-removed")
+	for _, want := range []string{
+		"google_sql_database_instance.orders: deletion protection turned off",
+		"google_storage_bucket.assets: forced bucket destroy enabled",
+	} {
+		if !strings.Contains(ev, want) {
+			t.Fatalf("want %q in %q", want, ev)
+		}
+	}
+	if strings.Contains(ev, "google_redis_instance") {
+		t.Fatalf("an unset Redis deletion_protection still protects: %q", ev)
+	}
+}
+
 func TestRules(t *testing.T) {
 	R := DefaultRules()
 	cases := []struct {
@@ -666,5 +696,83 @@ func TestRoutineReplaceTypesData(t *testing.T) {
 		if R.routine[typ] {
 			t.Errorf("%s is on the routine list: replacing it can cause an outage, or detaches a policy from everything it was attached to", typ)
 		}
+	}
+}
+
+// TestGCPRules covers the Google Cloud stateful types and protections in
+// rules/gcp.json, which load next to the AWS ones.
+func TestGCPRules(t *testing.T) {
+	R := DefaultRules()
+	eval := func(changes ...rc) *Result {
+		t.Helper()
+		res, err := Evaluate(Input{MaxDestroy: -1, PlanJSON: planJSON(changes...)}, R)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	sqlState := map[string]any{"name": "orders", "deletion_protection": false,
+		"settings": []any{map[string]any{"retain_backups_on_delete": false}}}
+
+	// A Cloud SQL instance destroyed: a stateful destroy, and its backups go with it.
+	res := eval(rc{"google_sql_database_instance.orders", "google_sql_database_instance", []string{"delete"}, sqlState, nil})
+	if s := rules(t, res)["stateful-destroyed"]; s != preflight.Critical {
+		t.Fatalf("want critical stateful-destroyed, got %+v", res.Findings)
+	}
+	if ev := evidence(res, "protection-removed"); !strings.Contains(ev, "backups deleted with the instance while it is being deleted") {
+		t.Fatalf("want the lost backups named, got %q", ev)
+	}
+
+	// deletion_protection turned off on an update.
+	res = eval(rc{"google_sql_database_instance.orders", "google_sql_database_instance", []string{"update"},
+		map[string]any{"deletion_protection": true}, map[string]any{"deletion_protection": false}})
+	if ev := evidence(res, "protection-removed"); !strings.Contains(ev, "deletion protection turned off") {
+		t.Fatalf("want deletion protection turned off, got %+v", res.Findings)
+	}
+
+	// Removing a protection the provider keeps when unset is not a finding...
+	res = eval(rc{"google_redis_instance.cache", "google_redis_instance", []string{"update"},
+		map[string]any{"deletion_protection": true}, map[string]any{"deletion_protection": nil}})
+	if _, ok := rules(t, res)["protection-removed"]; ok {
+		t.Fatalf("unset deletion_protection on a Redis instance still protects it: %+v", res.Findings)
+	}
+	// ...but removing one whose default is off is.
+	res = eval(rc{"google_secret_manager_secret.db", "google_secret_manager_secret", []string{"update"},
+		map[string]any{"deletion_protection": true}, map[string]any{"deletion_protection": nil}})
+	if ev := evidence(res, "protection-removed"); !strings.Contains(ev, "the setting is removed") {
+		t.Fatalf("a removed secret deletion_protection should be a finding: %+v", res.Findings)
+	}
+
+	// A bucket destroyed with force_destroy set, and a dataset set to drop its tables.
+	res = eval(rc{"google_storage_bucket.assets", "google_storage_bucket", []string{"delete"},
+		map[string]any{"name": "assets", "force_destroy": true}, nil})
+	if s := rules(t, res)["stateful-destroyed"]; s != preflight.Critical {
+		t.Fatalf("want critical stateful-destroyed for a bucket, got %+v", res.Findings)
+	}
+	if ev := evidence(res, "protection-removed"); !strings.Contains(ev, "forced bucket destroy enabled") {
+		t.Fatalf("want forced destroy named, got %q", ev)
+	}
+	res = eval(rc{"google_bigquery_dataset.events", "google_bigquery_dataset", []string{"update"},
+		map[string]any{"delete_contents_on_destroy": false}, map[string]any{"delete_contents_on_destroy": true}})
+	if ev := evidence(res, "protection-removed"); !strings.Contains(ev, "tables deleted with the dataset") {
+		t.Fatalf("want delete_contents_on_destroy named, got %+v", res.Findings)
+	}
+
+	// String-valued protections.
+	res = eval(rc{"google_bigtable_table.t", "google_bigtable_table", []string{"update"},
+		map[string]any{"deletion_protection": "PROTECTED"}, map[string]any{"deletion_protection": "UNPROTECTED"}})
+	if _, ok := rules(t, res)["protection-removed"]; !ok {
+		t.Fatalf("want UNPROTECTED flagged, got %+v", res.Findings)
+	}
+	res = eval(rc{"google_project.p", "google_project", []string{"update"},
+		map[string]any{"deletion_policy": "PREVENT"}, map[string]any{"deletion_policy": "DELETE"}})
+	if _, ok := rules(t, res)["protection-removed"]; !ok {
+		t.Fatalf("want deletion_policy DELETE flagged, got %+v", res.Findings)
+	}
+
+	// A type the rules do not list is counted, not judged as stateful.
+	res = eval(rc{"google_compute_network.vpc", "google_compute_network", []string{"delete"}, map[string]any{"name": "vpc"}, nil})
+	if _, ok := rules(t, res)["stateful-destroyed"]; ok {
+		t.Fatalf("a VPC is not stateful: %+v", res.Findings)
 	}
 }

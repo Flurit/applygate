@@ -9,7 +9,7 @@ applygate is small on purpose: a shell-aware analyzer, a classifier, preflight c
 - **Never execute scenario commands.** The scenario pack is a corpus of destructive commands. Tests and the replay runner only ever build synthetic hook events; `harness/run.py` runs the guard with an empty `PATH`, a fake `HOME` and no credentials. Keep it that way.
 - **No cloud credentials in tests or fixtures.** Plan fixtures are hand-built or generated from `terraform_data`-only configurations with a local backend.
 - **No model, telemetry or network by default.** The model judge, telemetry and the network checks (`live_identity`, `live_state`) are off until the user config or a person at the terminal turns them on, and stay that way.
-- **Rule lists are data.** Add resource types, protections and admin policies to `internal/plangate/rules/aws.json`, not to Go code.
+- **Rule lists are data.** Add resource types, protections and admin policies to `internal/plangate/rules/aws.json` (Google Cloud: `rules/gcp.json`), not to Go code.
 - **Document what changes.** A change to a verdict or a rule goes in `docs/policy.md`; a new gap or cost goes in `docs/limits.md`, under its topic.
 
 ## Repository layout
@@ -20,7 +20,7 @@ internal/shell/       shell-aware analyzer (parse, resolve, unwrap; refuses what
 internal/classify/    command classes for terraform/tofu/terragrunt, aws, kubectl, agents, guard files
 internal/config/      .applygate.yaml and tier resolution
 internal/preflight/   workspace, backend, stale state, lock-file drift, planfile workspace
-internal/plangate/    plan JSON rules; AWS resource lists in rules/aws.json (data, not code)
+internal/plangate/    plan JSON rules; resource lists in rules/aws.json and rules/gcp.json (data, not code)
 internal/policy/      verdict table and Decide()
 internal/hook/        agent adapters, host capability table, error behavior
 internal/hostinstall/ writing and reading the hook of each agent (hook install, init, the managed install, the doctor's hook checks)

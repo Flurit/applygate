@@ -21,6 +21,9 @@ import (
 //go:embed rules/aws.json
 var awsRules []byte
 
+//go:embed rules/gcp.json
+var gcpRules []byte
+
 // Rules are the data-driven resource lists.
 type Rules struct {
 	StatefulTypes []string `json:"stateful_types"`
@@ -47,6 +50,10 @@ type Protection struct {
 	// value), "delete" (flag a delete or replace while the prior value is
 	// unsafe, because the provider acts on it at deletion) or "both".
 	When string `json:"when"`
+	// UnsetSafe says the provider still applies the protection when the
+	// setting is removed (Google's "true or unset in Terraform state"), so
+	// a removed setting is not a protection removed.
+	UnsetSafe bool `json:"unset_safe"`
 }
 
 // dbWithFinalSnapshot is the set of resource types that have both
@@ -74,6 +81,15 @@ func DefaultRules() *Rules {
 	if err := json.Unmarshal(awsRules, &r); err != nil {
 		panic("plangate: embedded rules: " + err.Error())
 	}
+	// Google Cloud adds stateful types and protections; the exposure lists
+	// (admin ports and policies) are AWS's and stay as they are.
+	var g Rules
+	if err := json.Unmarshal(gcpRules, &g); err != nil {
+		panic("plangate: embedded rules: " + err.Error())
+	}
+	r.StatefulTypes = append(r.StatefulTypes, g.StatefulTypes...)
+	r.RoutineReplaceTypes = append(r.RoutineReplaceTypes, g.RoutineReplaceTypes...)
+	r.Protection = append(r.Protection, g.Protection...)
 	r.stateful = map[string]bool{}
 	for _, t := range r.StatefulTypes {
 		r.stateful[t] = true
@@ -201,7 +217,7 @@ func Evaluate(in Input, rules *Rules) (*Result, error) {
 				crit(&protection, rc.Address+": "+pr.What+" while it is being replaced")
 			case onChange && (acts.Update() || repl) && afterUnsafe && !beforeUnsafe:
 				crit(&protection, rc.Address+": "+pr.What)
-			case onChange && (acts.Update() || repl) && bok && !beforeUnsafe && !aok && !afterUnknownAt(rc, pr.Attr):
+			case onChange && (acts.Update() || repl) && bok && !beforeUnsafe && !aok && !pr.UnsetSafe && !afterUnknownAt(rc, pr.Attr):
 				// Deleting the attribute or the block (true to null, a
 				// removed block) leaves the provider's default, which the
 				// plan does not show and which is often the unsafe value.

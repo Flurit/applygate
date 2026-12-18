@@ -197,7 +197,7 @@ These are what the status **tests** rests on.
 
 - `vault kv metadata delete` (and other vault writes) are not classified: they ask in a protected tier only because they are not on the allow-list, and are allowed in standard and disposable tiers.
 - pulumi, cdk, flux and argocd have no rules; `npx cdk deploy` asks only through strict shapes: in a protected directory as a command that is not plain, and in a repository with no config because it names `cdk`.
-- The plan gate's resource data is AWS only: a Google or Azure plan gets the generic rules (destroy count, replaces) but no stateful-type or exposure rules, and none of its types is a routine replace.
+- The plan gate's resource data covers AWS and Google Cloud. For Google Cloud it has stateful types and protections (28 types, read from the google provider 8.12.0 schema) but no exposure rules and no routine replaces. An Azure plan gets only the generic rules (destroy count, replaces).
 - Seven of nine hosts, the managed install and every MCP translation have not been run against the real program. `doctor --creds` and `--boundary` have been run against two AWS IAM users and one Google Cloud user account only; the Kubernetes audit has run against one local kind cluster (2026-11-26) and the Azure audit has not.
 - Claude Code and Codex were tested live on v0.6.0; not tested live: the prompt in plan and acceptEdits modes, a Codex user-scope hook launched from a subdirectory, and the Codex planfile search.
 - [hosts.md](hosts.md) says MCP is "not inspected" for Copilot CLI, OpenCode and Cline. The code would treat an `mcp__` tool name from them as MCP; whether they send one is not known.

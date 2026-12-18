@@ -433,12 +433,12 @@ The Source column says what the finding is read from: the plan (its `show -json`
 | Rule | Severity | Source |
 |---|---|---|
 | destroy-count (destroys + replaces > `max_destroy`; protected default 0) | high | plan |
-| stateful-destroyed (types in `rules/aws.json`) | critical | plan |
+| stateful-destroyed (types in `rules/aws.json` and `rules/gcp.json`) | critical | plan |
 | protected-resource (addresses matching `protected_resources` in config, any type; `count` and `for_each` keys are ignored on both sides, so `aws_instance.bastion` covers `aws_instance.bastion[0]` and `module.data` covers `module.data["eu"]`) | critical | plan |
 | code-execution (a provisioner such as local-exec/remote-exec on a resource the plan creates, replaces or destroys, or an `external` data source whose read the plan defers to apply: applying runs code with the user's credentials) | high | plan |
 | stateful-unprotected-create (a database created with no safety net: deletion protection off or not set **and** final snapshot skipped; a protection known only after apply is not counted as off) | high | plan |
 | stateful-create-note (a database created with only one safeguard off, e.g. protection off or not set but a final snapshot kept) | info | plan |
-| protection-removed (deletion protection, final snapshot, retention 0, force_destroy, versioning, PITR, …) | critical | plan |
+| protection-removed (deletion protection, final snapshot, retention 0, force_destroy, versioning, PITR, …; for Google Cloud a removed setting counts only where the provider's default is off) | critical | plan |
 | exposure (0.0.0.0/0 or ::/0, or a split such as 0.0.0.0/1, on admin/DB ports or all ports, default security groups included; public bucket ACL, AllUsers grant, policy or access block, where a policy's `*` principal counts alone or in a list and an empty `Condition` limits nothing; IAM `*`, `svc:*` or `NotAction` allows; admin policy attachments, a role's `managed_policy_arns` and inline policies; a trust policy any principal may assume; `publicly_accessible` databases; on an in-place update, only exposure the update adds) | high | plan |
 | unknown-watched (an attribute the exposure rules check on a created or updated resource, or a protection rule checks on an updated or replaced one, is known only after apply, such as a CIDR from another resource or a computed `deletion_protection`) | high | plan |
 | state-infrastructure (the backend bucket or lock table) | critical | plan |

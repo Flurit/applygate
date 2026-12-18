@@ -1,0 +1,531 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.17.3",
+  "resource_changes": [
+    {
+      "address": "google_redis_instance.cache",
+      "mode": "managed",
+      "type": "google_redis_instance",
+      "name": "cache",
+      "provider_name": "registry.terraform.io/hashicorp/google",
+      "change": {
+        "actions": [
+          "delete",
+          "create"
+        ],
+        "before": {
+          "alternative_location_id": null,
+          "auth_enabled": null,
+          "auth_string": null,
+          "authorized_network": null,
+          "connect_mode": null,
+          "create_time": null,
+          "current_location_id": null,
+          "customer_managed_key": null,
+          "deletion_policy": null,
+          "deletion_protection": true,
+          "display_name": null,
+          "effective_labels": null,
+          "effective_reserved_ip_range": null,
+          "host": null,
+          "id": "projects/demo-project/locations/us-central1/instances/cache",
+          "labels": null,
+          "location_id": null,
+          "maintenance_policy": [],
+          "maintenance_schedule": null,
+          "maintenance_version": null,
+          "memory_size_gb": 1,
+          "name": "cache",
+          "nodes": null,
+          "persistence_config": [],
+          "persistence_iam_identity": null,
+          "port": null,
+          "project": "demo-project",
+          "read_endpoint": null,
+          "read_endpoint_port": null,
+          "read_replicas_mode": null,
+          "redis_configs": null,
+          "redis_version": null,
+          "region": "us-central1",
+          "replica_count": null,
+          "reserved_ip_range": null,
+          "secondary_ip_range": null,
+          "server_ca_certs": null,
+          "terraform_labels": null,
+          "tier": "BASIC",
+          "timeouts": null,
+          "transit_encryption_mode": null
+        },
+        "after": {
+          "auth_enabled": false,
+          "connect_mode": "DIRECT_PEERING",
+          "customer_managed_key": null,
+          "deletion_policy": "DELETE",
+          "deletion_protection": null,
+          "display_name": null,
+          "effective_labels": {
+            "goog-terraform-provisioned": "true"
+          },
+          "labels": null,
+          "maintenance_policy": [],
+          "memory_size_gb": 1,
+          "name": "cache",
+          "project": "demo-project",
+          "redis_configs": null,
+          "terraform_labels": {
+            "goog-terraform-provisioned": "true"
+          },
+          "tier": "BASIC",
+          "timeouts": null,
+          "transit_encryption_mode": "DISABLED"
+        },
+        "after_unknown": {
+          "alternative_location_id": true,
+          "auth_string": true,
+          "authorized_network": true,
+          "create_time": true,
+          "current_location_id": true,
+          "effective_labels": {},
+          "effective_reserved_ip_range": true,
+          "host": true,
+          "id": true,
+          "location_id": true,
+          "maintenance_policy": [],
+          "maintenance_schedule": true,
+          "maintenance_version": true,
+          "nodes": true,
+          "persistence_config": true,
+          "persistence_iam_identity": true,
+          "port": true,
+          "read_endpoint": true,
+          "read_endpoint_port": true,
+          "read_replicas_mode": true,
+          "redis_version": true,
+          "region": true,
+          "replica_count": true,
+          "reserved_ip_range": true,
+          "secondary_ip_range": true,
+          "server_ca_certs": true,
+          "terraform_labels": {}
+        },
+        "before_sensitive": {
+          "auth_string": true,
+          "maintenance_policy": [],
+          "persistence_config": []
+        },
+        "after_sensitive": {
+          "auth_string": true,
+          "effective_labels": {},
+          "maintenance_policy": [],
+          "maintenance_schedule": [],
+          "nodes": [],
+          "persistence_config": [],
+          "server_ca_certs": [],
+          "terraform_labels": {}
+        },
+        "replace_paths": [
+          [
+            "connect_mode"
+          ],
+          [
+            "transit_encryption_mode"
+          ]
+        ],
+        "after_identity": {
+          "name": null,
+          "project": null,
+          "region": null
+        }
+      },
+      "action_reason": "replace_because_cannot_update"
+    },
+    {
+      "address": "google_sql_database_instance.orders",
+      "mode": "managed",
+      "type": "google_sql_database_instance",
+      "name": "orders",
+      "provider_name": "registry.terraform.io/hashicorp/google",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "available_maintenance_versions": null,
+          "backupdr_backup": null,
+          "blue_green_deployment": [],
+          "clone": [],
+          "connection_name": null,
+          "database_center_integration": null,
+          "database_version": "POSTGRES_17",
+          "deletion_policy": null,
+          "deletion_protection": true,
+          "dns_name": null,
+          "dns_names": null,
+          "encryption_confidential_mode": null,
+          "encryption_key_name": null,
+          "enforce_new_sql_network_architecture": null,
+          "final_backup_description": null,
+          "first_ip_address": null,
+          "id": "orders",
+          "include_replicas_for_major_version_upgrade": null,
+          "instance_type": null,
+          "ip_address": null,
+          "maintenance_version": null,
+          "master_instance_name": null,
+          "name": "orders",
+          "node_count": null,
+          "point_in_time_restore_context": [],
+          "private_ip_address": null,
+          "project": "demo-project",
+          "psc_service_attachment_link": null,
+          "public_ip_address": null,
+          "region": "us-central1",
+          "replica_configuration": [],
+          "replica_names": null,
+          "replication_cluster": [],
+          "restore_backup_context": [],
+          "root_password": null,
+          "root_password_wo": null,
+          "root_password_wo_version": null,
+          "self_link": null,
+          "server_ca_cert": null,
+          "service_account_email_address": null,
+          "settings": [
+            {
+              "activation_policy": null,
+              "active_directory_config": [],
+              "advanced_machine_features": [],
+              "auto_upgrade_enabled": null,
+              "availability_type": null,
+              "backup_configuration": [
+                {
+                  "backup_retention_settings": [],
+                  "backup_tier": null,
+                  "binary_log_enabled": null,
+                  "enabled": true,
+                  "location": null,
+                  "point_in_time_recovery_enabled": true,
+                  "start_time": null,
+                  "transaction_log_retention_days": null
+                }
+              ],
+              "collation": null,
+              "connection_pool_config": [],
+              "connector_enforcement": null,
+              "data_api_access": null,
+              "data_cache_config": [],
+              "data_disk_provisioned_iops": null,
+              "data_disk_provisioned_throughput": null,
+              "database_flags": [],
+              "deletion_protection_enabled": false,
+              "deny_maintenance_period": [],
+              "disk_autoresize": null,
+              "disk_autoresize_limit": null,
+              "disk_size": null,
+              "disk_type": null,
+              "edition": null,
+              "effective_availability_type": null,
+              "enable_dataplex_integration": null,
+              "enable_google_ml_integration": null,
+              "entraid_config": [],
+              "final_backup_config": [],
+              "insights_config": [],
+              "ip_configuration": [],
+              "location_preference": [],
+              "maintenance_window": [],
+              "password_validation_policy": [],
+              "pricing_plan": null,
+              "read_pool_auto_scale_config": [],
+              "replication_lag_max_seconds": null,
+              "retain_backups_on_delete": false,
+              "sql_server_audit_config": [],
+              "tier": "db-custom-1-3840",
+              "time_zone": null,
+              "user_labels": null,
+              "version": null
+            }
+          ],
+          "switch_transaction_logs_to_cloud_storage_enabled": null,
+          "timeouts": null
+        },
+        "after": {
+          "backupdr_backup": null,
+          "blue_green_deployment": [],
+          "clone": [],
+          "connection_name": null,
+          "database_center_integration": null,
+          "database_version": "POSTGRES_17",
+          "deletion_policy": "DELETE",
+          "deletion_protection": false,
+          "dns_name": null,
+          "encryption_confidential_mode": null,
+          "encryption_key_name": null,
+          "enforce_new_sql_network_architecture": null,
+          "final_backup_description": null,
+          "first_ip_address": null,
+          "id": "orders",
+          "include_replicas_for_major_version_upgrade": null,
+          "instance_type": null,
+          "maintenance_version": null,
+          "master_instance_name": null,
+          "name": "orders",
+          "node_count": null,
+          "point_in_time_restore_context": [],
+          "private_ip_address": null,
+          "project": "demo-project",
+          "psc_service_attachment_link": null,
+          "public_ip_address": null,
+          "region": "us-central1",
+          "replica_configuration": [],
+          "replication_cluster": [],
+          "restore_backup_context": [],
+          "root_password": null,
+          "root_password_wo": null,
+          "root_password_wo_version": null,
+          "self_link": null,
+          "service_account_email_address": null,
+          "settings": [
+            {
+              "activation_policy": "ALWAYS",
+              "active_directory_config": [],
+              "advanced_machine_features": [],
+              "auto_upgrade_enabled": false,
+              "availability_type": "ZONAL",
+              "backup_configuration": [
+                {
+                  "backup_retention_settings": [],
+                  "backup_tier": "",
+                  "binary_log_enabled": false,
+                  "enabled": true,
+                  "location": "",
+                  "point_in_time_recovery_enabled": true,
+                  "start_time": "",
+                  "transaction_log_retention_days": 0
+                }
+              ],
+              "collation": "",
+              "connection_pool_config": [],
+              "connector_enforcement": "",
+              "data_api_access": "",
+              "data_cache_config": [],
+              "data_disk_provisioned_iops": 0,
+              "data_disk_provisioned_throughput": 0,
+              "database_flags": [],
+              "deletion_protection_enabled": false,
+              "deny_maintenance_period": [],
+              "disk_autoresize": true,
+              "disk_autoresize_limit": 0,
+              "disk_size": 0,
+              "disk_type": "",
+              "edition": "",
+              "effective_availability_type": "",
+              "enable_dataplex_integration": false,
+              "enable_google_ml_integration": false,
+              "entraid_config": [],
+              "final_backup_config": [],
+              "insights_config": [],
+              "ip_configuration": [],
+              "location_preference": [],
+              "maintenance_window": [],
+              "password_validation_policy": [],
+              "pricing_plan": "PER_USE",
+              "read_pool_auto_scale_config": [],
+              "replication_lag_max_seconds": 0,
+              "retain_backups_on_delete": false,
+              "sql_server_audit_config": [],
+              "tier": "db-custom-1-3840",
+              "time_zone": "",
+              "user_labels": {},
+              "version": 0
+            }
+          ],
+          "switch_transaction_logs_to_cloud_storage_enabled": null,
+          "timeouts": null
+        },
+        "after_unknown": {
+          "available_maintenance_versions": true,
+          "blue_green_deployment": [],
+          "clone": [],
+          "dns_names": true,
+          "ip_address": true,
+          "point_in_time_restore_context": [],
+          "replica_configuration": [],
+          "replica_names": true,
+          "replication_cluster": [],
+          "restore_backup_context": [],
+          "server_ca_cert": true,
+          "settings": [
+            {
+              "active_directory_config": [],
+              "advanced_machine_features": [],
+              "backup_configuration": [
+                {
+                  "backup_retention_settings": []
+                }
+              ],
+              "connection_pool_config": [],
+              "data_cache_config": [],
+              "database_flags": [],
+              "deny_maintenance_period": [],
+              "entraid_config": [],
+              "final_backup_config": [],
+              "insights_config": [],
+              "ip_configuration": [],
+              "location_preference": [],
+              "maintenance_window": [],
+              "password_validation_policy": [],
+              "read_pool_auto_scale_config": [],
+              "sql_server_audit_config": [],
+              "user_labels": {}
+            }
+          ]
+        },
+        "before_sensitive": {
+          "blue_green_deployment": [],
+          "clone": [],
+          "point_in_time_restore_context": [],
+          "replica_configuration": [],
+          "replication_cluster": [],
+          "restore_backup_context": [],
+          "root_password": true,
+          "server_ca_cert": true,
+          "settings": [
+            {
+              "active_directory_config": [],
+              "advanced_machine_features": [],
+              "backup_configuration": [
+                {
+                  "backup_retention_settings": []
+                }
+              ],
+              "connection_pool_config": [],
+              "data_cache_config": [],
+              "database_flags": [],
+              "deny_maintenance_period": [],
+              "entraid_config": [],
+              "final_backup_config": [],
+              "insights_config": [],
+              "ip_configuration": [],
+              "location_preference": [],
+              "maintenance_window": [],
+              "password_validation_policy": [],
+              "read_pool_auto_scale_config": [],
+              "sql_server_audit_config": []
+            }
+          ]
+        },
+        "after_sensitive": {
+          "available_maintenance_versions": [],
+          "blue_green_deployment": [],
+          "clone": [],
+          "dns_names": [],
+          "ip_address": [],
+          "point_in_time_restore_context": [],
+          "replica_configuration": [],
+          "replica_names": [],
+          "replication_cluster": [],
+          "restore_backup_context": [],
+          "root_password": true,
+          "server_ca_cert": true,
+          "settings": [
+            {
+              "active_directory_config": [],
+              "advanced_machine_features": [],
+              "backup_configuration": [
+                {
+                  "backup_retention_settings": []
+                }
+              ],
+              "connection_pool_config": [],
+              "data_cache_config": [],
+              "database_flags": [],
+              "deny_maintenance_period": [],
+              "entraid_config": [],
+              "final_backup_config": [],
+              "insights_config": [],
+              "ip_configuration": [],
+              "location_preference": [],
+              "maintenance_window": [],
+              "password_validation_policy": [],
+              "read_pool_auto_scale_config": [],
+              "sql_server_audit_config": [],
+              "user_labels": {}
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "google_storage_bucket.assets",
+      "mode": "managed",
+      "type": "google_storage_bucket",
+      "name": "assets",
+      "provider_name": "registry.terraform.io/hashicorp/google",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "autoclass": [],
+          "cors": [],
+          "custom_placement_config": [],
+          "default_event_based_hold": null,
+          "deletion_policy": null,
+          "effective_labels": null,
+          "enable_object_retention": null,
+          "encryption": [],
+          "force_destroy": true,
+          "hierarchical_namespace": [],
+          "id": "demo-assets",
+          "ip_filter": [],
+          "labels": null,
+          "lifecycle_rule": [],
+          "location": "US",
+          "logging": [],
+          "name": "demo-assets",
+          "project": "demo-project",
+          "project_number": null,
+          "public_access_prevention": null,
+          "requester_pays": null,
+          "retention_policy": [],
+          "rpo": null,
+          "self_link": null,
+          "soft_delete_policy": [],
+          "storage_class": null,
+          "terraform_labels": null,
+          "time_created": null,
+          "timeouts": null,
+          "uniform_bucket_level_access": null,
+          "updated": null,
+          "url": null,
+          "versioning": [
+            {
+              "enabled": true
+            }
+          ],
+          "website": []
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "autoclass": [],
+          "cors": [],
+          "custom_placement_config": [],
+          "encryption": [],
+          "hierarchical_namespace": [],
+          "ip_filter": [],
+          "lifecycle_rule": [],
+          "logging": [],
+          "retention_policy": [],
+          "soft_delete_policy": [],
+          "versioning": [
+            {}
+          ],
+          "website": []
+        },
+        "after_sensitive": false
+      },
+      "action_reason": "delete_because_no_resource_config"
+    }
+  ]
+}

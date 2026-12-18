@@ -336,7 +336,7 @@ When the analysis cannot follow where a command runs, or stops, the command is j
 - **Read verbs that have effects.** `aws` operations are read by their verb prefix, so `aws … test-failover` and `test-invoke-method` count as reads and are allowed. `vault secrets disable` and `vault kv destroy` have no destructive class: strict shapes asks about them in a protected directory, and they are allowed elsewhere. `kubectl apply --prune` and `kubectl replace --force` are judged as writes, not deletes.
 - **Secret-printing reads** are credential access, an ask in every tier: `aws secretsmanager get-secret-value`, `ssm get-parameter --with-decryption`, `sts get-session-token`, `ecr get-login-password`, `kubectl get secret -o yaml|json`, `kubectl config view --raw`, `az keyvault secret show`, `gcloud secrets versions access`. Not covered: `terraform state pull`, `terraform show -json`, `terraform output -json` and `helm get values -a`, which can print secrets and are allowed.
 - **Sign-in commands** `gcloud auth activate-service-account` and `az login` are allowed in a protected directory. They are not judged as a change of account.
-- **The plan gate's cloud rules are AWS-first** ([Plan gate](#plan-gate)).
+- **The plan gate's cloud rules cover AWS fully and Google Cloud in part** ([Plan gate](#plan-gate)).
 
 ## Self-protection
 
@@ -419,7 +419,12 @@ When the analysis cannot follow where a command runs, or stops, the command is j
   If any of this fails, the plan counts as unreadable. That is a critical finding, so protected tiers block. Set `plan_gate.run_show: false` to skip running `show`; applying saved plans in protected tiers is then blocked.
 - **What that check does not cover** is listed under [Terraform, providers and modules](#terraform-providers-and-modules). The opt-in `preflight.live_state` runs `terraform state pull`, which reads the user's CLI configuration for credentials and is not provider-checked.
 - **Values known only after apply.** A watched attribute that the plan does not know, such as a security group CIDR taken from a VPC created in the same plan, is a high `unknown-watched` finding: an ask in a protected tier. A first apply of a network stack in a protected tier is therefore usually asked about.
-- **The rules are AWS-first.** GCP and Azure resources are counted for destroy and replace, but their stateful types and protections are not known. `protected_resources` in config covers addresses of any type.
+- **The rules are AWS-first, with Google Cloud in part.**
+  - Google Cloud has stateful types and protections in `rules/gcp.json`: Cloud SQL, Spanner, Bigtable, AlloyDB, Firestore, BigQuery, Cloud Storage, Filestore, NetApp volumes, disks and snapshots, Memorystore, KMS keys, Secret Manager, Cloud DNS zones, Artifact Registry, Backup and DR vaults and projects. They were read from the google provider 8.12.0 schema and checked against one plan from it (Terraform 1.17.3, a hand-made state, no real project).
+  - Google Cloud has no exposure rules (firewall rules, public IAM members, public buckets) and no routine replaces, so every replace of a Google type keeps the ask.
+  - Many Google protections (`deletion_protection` on Cloud SQL, Spanner databases, Bigtable instances, AlloyDB, BigQuery tables, GKE clusters, Redis and Memcache) stay on when the setting is removed, because the provider treats unset as true. Removing one of those is not a finding; setting it to `false` is.
+  - `google-beta` resources use the same type names and get the same rules. Azure resources are counted for destroy and replace only.
+  - `protected_resources` in config covers addresses of any type.
 - **Provisioners and external data sources.** The `code-execution` finding reads provisioners from the plan's `configuration` block and flags them for the instances the plan creates, replaces or destroys.
   - The plan JSON does not say whether a provisioner is a creation-time or a destroy-time one, so a destroy flags both kinds.
   - A plan produced without configuration (hand-built JSON) reveals no provisioners.
