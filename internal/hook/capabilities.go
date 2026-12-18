@@ -90,17 +90,17 @@ var Hosts = []Host{
 		Pending:    `every live test: the hook fires, deny and ask, a missing binary, a timeout, toolArgs as a string, the meaning of cwd, the cloud agent`,
 	},
 	{
-		Name: "Gemini CLI", Agent: "gemini", Supported: true, DocsOnly: true,
-		CanAsk:     `no: "ask" exists in the source but is not documented, so applygate enforces every ask as a block; from docs and source, not tested live`,
-		Failure:    `fails open: a timeout, exit 1, a signal or a spawn error lets the tool run; a missing command (exit 127 with stderr) denies (source). applygate recovers panics in its own process and denies; not tested live`,
-		Tools:      `BeforeTool with matcher ^(run_shell_command|write_file|replace|read_file|read_many_files)$: shell: run_shell_command (command, dir_path); writes: write_file, replace (file_path); reads: read_file, read_many_files; MCP calls: no; from docs and source, not tested live`,
-		CommandDir: `yes: run_shell_command runs in tool_input.dir_path, relative to the project root, or else in the project root, which the input's cwd names (source); not tested live`,
-		Settings:   `project: .gemini/settings.json; user: ~/.gemini/settings.json; system: /etc/gemini-cli/settings.json or /Library/Application Support/GeminiCli/settings.json; hooks from every level run; on by default since v0.27.0; from docs, not tested live`,
-		Trust:      `hooks from settings files, user scope included, run only in trusted folders (folder trust is on by default); a new hook gets a one-time warning (source); not tested live`,
-		AskModes:   `no ask in any mode: every ask is enforced as a block; not tested live`,
-		Verified:   `not verified live: written from google-gemini/gemini-cli at a60946692b11 (main, 2026-10-30; the same contracts as v0.66.0)`,
-		Evidence:   []string{"review/host-research/2026-10-31-hook-contracts.md"},
-		Pending:    `every live test: the hook fires in a trusted folder, deny blocks, dir_path, a missing binary, a timeout`,
+		Name: "Gemini CLI", Agent: "gemini", Supported: true,
+		CanAsk:     `no: "ask" exists in the source but is not documented, so applygate enforces every ask as a block (an ask in a protected directory was blocked on 0.74.1)`,
+		Failure:    `fails open: a hook that exits 1, one killed by a signal and one that runs past its 30 s timeout all let the tool run (0.74.1); a missing applygate binary denies (0.74.1); a spawn error other than a missing binary fails open (source, not tested live). applygate recovers panics in its own process and denies`,
+		Tools:      `BeforeTool with matcher ^(run_shell_command|write_file|replace|read_file|read_many_files)$: shell: run_shell_command (command, dir_path; captured on 0.74.1); writes: write_file (file_path; a write over .gemini/settings.json was blocked on 0.74.1), replace (file_path; not tested live); reads: read_file, read_many_files (not tested live); MCP calls: no`,
+		CommandDir: `yes: run_shell_command runs in tool_input.dir_path, relative to the project root, or else in the project root, which the input's cwd names (source); on 0.74.1 the payload held dir_path as the model gave it and cwd as the project root, and applygate judged the command in dir_path`,
+		Settings:   `project: .gemini/settings.json (fired on 0.74.1); user: ~/.gemini/settings.json (fired on 0.74.1 with no project hook); system: /etc/gemini-cli/settings.json or /Library/Application Support/GeminiCli/settings.json (docs, not tested live); hooks from every level run; on by default since v0.27.0`,
+		Trust:      `hooks from settings files, user scope included, run only in trusted folders (folder trust is on by default); a new hook gets a one-time warning (source). In an untrusted folder, gemini -p on 0.74.1 refuses to start at all unless GEMINI_CLI_TRUST_WORKSPACE=true or --skip-trust; the interactive trust prompt is not tested live`,
+		AskModes:   `no ask in any mode: every ask is enforced as a block; the hook ran and blocked under --yolo, which approves every tool call without a prompt (0.74.1); the other approval modes are not tested live`,
+		Verified:   `Gemini CLI 0.74.1 on Linux, 2026-12-18, headless (gemini -p) with a scripted model (--fake-responses-non-strict, no API key): project and user-scope hooks, deny, ask as block, dir_path, a write to a guard file, the missing-binary and fail-open cases; how a real model reacts to a block is not tested. Adapter written from google-gemini/gemini-cli at a60946692b11 (2026-10-30)`,
+		Evidence:   []string{"review/T3_RESULTS.md", "review/agent-trial/gemini-scripted/run.sh", "review/host-research/2026-10-31-hook-contracts.md"},
+		Pending:    `a real model; the interactive CLI and its trust prompt; replace, read_file and read_many_files; system settings; macOS`,
 	},
 	{
 		Name: "Windsurf (Cascade)", Agent: "windsurf", Supported: true, DocsOnly: true,
@@ -199,6 +199,9 @@ func InstallNotes(agent string) []string {
 	}
 	if h.Agent == "codex" {
 		out = append(out, "Codex asks you to review and trust new hooks: run /hooks in Codex once.")
+	}
+	if h.Agent == "gemini" {
+		out = append(out, "Gemini CLI runs hooks only in trusted folders: trust the folder when Gemini CLI asks. Headless (gemini -p), it will not start in an untrusted folder.")
 	}
 	out = append(out, h.Name+" when the hook crashes, times out or the binary is missing: "+h.Failure+".")
 	if h.Agent == "codex" {

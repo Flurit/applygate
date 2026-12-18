@@ -13,7 +13,7 @@ Each item carries one of these marks:
 
 | Area | What it covers | Status |
 |---|---|---|
-| Agent hosts | Claude Code and Codex fully; Cursor, Copilot CLI, Gemini CLI, Windsurf, Devin, OpenCode and Cline through their hook APIs | Claude Code and Codex: live on v0.6.0 (Claude Code 2.1.314 and 2.1.322, Codex 0.166.0). The other seven: docs |
+| Agent hosts | Claude Code and Codex fully; Cursor, Copilot CLI, Gemini CLI, Windsurf, Devin, OpenCode and Cline through their hook APIs | Claude Code and Codex: live on v0.6.0 (Claude Code 2.1.314 and 2.1.322, Codex 0.166.0). Gemini CLI: live with a scripted model (0.74.1, 2026-12-18). The other six: docs |
 | Shell commands | Terraform, OpenTofu and Terragrunt by subcommand; aws, gcloud, az, gsutil, kubectl, helm, gh and HTTP clients by verb; tiers from paths, workspaces, backends, profiles, accounts, contexts, projects and subscriptions | tests (scenario replay, attack pack, agent trial; see [Test and measurement assets](#test-and-measurement-assets)) |
 | File edits and reads | Write/Edit/apply_patch to guard and state files; reads of credential files | tests; live in Claude Code and Codex on v0.5.0 |
 | Plan gate | Reads `terraform show -json` of a saved plan before apply: 14 rules, AWS resource data | tests; the GitHub Action on real AWS-provider plans in CI |
@@ -34,13 +34,13 @@ Each item carries one of these marks:
 | Codex | `hook install`; managed prints a `requirements.toml` snippet | shell tools, `exec_command`, `unified_exec`, `write_stdin`, `js_repl` (as `node -e`); apply_patch; MCP | no: ask is block | no: judged at the most protected tier under the session root, unless the call carries a `workdir` | allows | live: 0.159.2 and 0.165.0 Linux, 0.166.0 macOS, 2026-10-28 to 30 |
 | Cursor | `hook install` | Shell; Write, Delete; Read, Grep | no | yes (`working_directory`) | blocks (`failClosed`) | docs |
 | Copilot CLI | `hook install` | bash, powershell; create, edit, apply_patch; view, glob, grep | yes | no | blocks, except on timeout | docs |
-| Gemini CLI | `hook install` | run_shell_command; write_file, replace; read_file, read_many_files | no | yes (`dir_path`) | allows | docs |
+| Gemini CLI | `hook install` | run_shell_command; write_file, replace; read_file, read_many_files | no | yes (`dir_path`) | allows | live with a scripted model: 0.74.1 Linux 2026-12-18 |
 | Windsurf | `hook install` | command line; file writes; file reads | no | unconfirmed | allows | docs |
 | Devin | `hook install` | `exec` only | no | `DEVIN_PROJECT_DIR`, else the hook's own | allows | docs |
 | OpenCode | a plugin that runs `applygate hook opencode` | bash; edit, write, patch; read | no | when the call has a `workdir` | blocks while the plugin is loaded | docs |
 | Cline | a `PreToolUse` script | commands; editor and write tools; reads and searches | no (a cancel ends the task) | `workspaceRoots[0]` | allows | docs |
 
-`applygate init` installs only Claude Code and Codex, at user scope. Claude Code's pending live tests: the `*` matcher with Monitor and PowerShell, the directory after a `cd`, the prompt in acceptEdits and plan modes. Codex's: a session started in a subdirectory, the planfile search.
+`applygate init` installs Claude Code, Codex and Gemini CLI, at user scope. Gemini CLI's pending live tests: a real model, the interactive CLI and its trust prompt, the replace and read tools, system settings, macOS. Claude Code's pending live tests: the `*` matcher with Monitor and PowerShell, the directory after a `cd`, the prompt in acceptEdits and plan modes. Codex's: a session started in a subdirectory, the planfile search.
 
 ### Tool calls
 
@@ -198,6 +198,6 @@ These are what the status **tests** rests on.
 - `vault kv metadata delete` (and other vault writes) are not classified: they ask in a protected tier only because they are not on the allow-list, and are allowed in standard and disposable tiers.
 - pulumi, cdk, flux and argocd have no rules; `npx cdk deploy` asks only through strict shapes: in a protected directory as a command that is not plain, and in a repository with no config because it names `cdk`.
 - The plan gate's resource data covers AWS and Google Cloud. For Google Cloud it has stateful types and protections (28 types, read from the google provider 8.12.0 schema) but no exposure rules and no routine replaces. An Azure plan gets only the generic rules (destroy count, replaces).
-- Seven of nine hosts, the managed install and every MCP translation have not been run against the real program. `doctor --creds` and `--boundary` have been run against two AWS IAM users and one Google Cloud user account only; the Kubernetes audit has run against one local kind cluster (2026-11-26) and the Azure audit has not.
+- Six of nine hosts, the managed install and every MCP translation have not been run against the real program. `doctor --creds` and `--boundary` have been run against two AWS IAM users and one Google Cloud user account only; the Kubernetes audit has run against one local kind cluster (2026-11-26) and the Azure audit has not.
 - Claude Code and Codex were tested live on v0.6.0; not tested live: the prompt in plan and acceptEdits modes, a Codex user-scope hook launched from a subdirectory, and the Codex planfile search.
 - [hosts.md](hosts.md) says MCP is "not inspected" for Copilot CLI, OpenCode and Cline. The code would treat an `mcp__` tool name from them as MCP; whether they send one is not known.

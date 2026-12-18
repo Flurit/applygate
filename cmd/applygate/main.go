@@ -651,7 +651,7 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		agents = append(agents, a)
 	}
 	if *scope == "user" && len(agents) > 0 {
-		fmt.Fprintln(stdout, "installing the hooks at user scope (~/.claude/settings.json, ~/.codex/hooks.json): a project-scope hook is loaded only when the agent is launched from this directory, a user-scope hook fires from any directory of any repository. Repositories without a .applygate.yaml are judged by the user config or the defaults (enforce, strict); there, a command that is not plain is asked about only when it names an infrastructure tool or a guard file. Use --scope project for a hook that lives in this repository only.")
+		fmt.Fprintln(stdout, "installing the hooks at user scope (~/.claude/settings.json, ~/.codex/hooks.json, ~/.gemini/settings.json): a project-scope hook is loaded only when the agent is launched from this directory, a user-scope hook fires from any directory of any repository. Repositories without a .applygate.yaml are judged by the user config or the defaults (enforce, strict); there, a command that is not plain is asked about only when it names an infrastructure tool or a guard file. Use --scope project for a hook that lives in this repository only.")
 	}
 	rc := 0
 	for _, a := range agents {

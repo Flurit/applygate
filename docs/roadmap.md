@@ -24,7 +24,7 @@ The setup to aim for is one where agents hold no credentials that can change pro
 
 ## What exists (v0.9)
 
-- **The hook:** shell-aware analysis, environment tiers, preflight checks and the plan gate, with AWS plan rules first ([policy.md](policy.md)). Claude Code and Codex are tested live. Cursor, Copilot CLI, Gemini CLI, Windsurf, Devin, OpenCode and Cline have adapters written from each host's documentation and not yet run inside the host ([hosts.md](hosts.md)).
+- **The hook:** shell-aware analysis, environment tiers, preflight checks and the plan gate, with AWS plan rules first ([policy.md](policy.md)). Claude Code and Codex are tested live, and Gemini CLI with a scripted model (2026-12-18). Cursor, Copilot CLI, Windsurf, Devin, OpenCode and Cline have adapters written from each host's documentation and not yet run inside the host ([hosts.md](hosts.md)).
 - **Fewer prompts where nobody asked for strictness:** in a repository with no config, a command that is not plain is asked about only when it names an infrastructure tool or a guard file (v0.8.0). A repository config, a managed install or `strict_shapes: true` keeps the full rule. What this gives up is in [limits.md](limits.md#a-repository-with-no-config).
 - **Routine replaces:** in a standard tier, a saved plan whose only replaces are of listed types that hold no data is allowed without a prompt (v0.7.0, [policy.md](policy.md)). A protected tier blocks every replace as before.
 - **The plan check in CI:** a GitHub Action with an optional comment on the pull request, a script for any runner, and a Terragrunt `before_hook` ([ci.md](ci.md)).

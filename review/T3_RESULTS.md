@@ -112,3 +112,33 @@ Run by a person in the same fixture. Claude Code had updated to 2.1.322, whose i
 
 - Claude Code: whether plan or acceptEdits mode would show the prompt (applygate keeps enforcing ask as block there); the `*` matcher with Monitor and PowerShell.
 - Codex: a user-scope hook launched from a subdirectory (T3.9); the planfile search.
+
+## Gemini CLI 0.74.1, scripted model (2026-12-18)
+
+Run by [agent-trial/gemini-scripted/run.sh](agent-trial/gemini-scripted/run.sh) on Linux with applygate built from main after v0.10.0. Gemini CLI's `--fake-responses-non-strict` reads the model's replies from a file, so the run needs no API key and no network: each case is one scripted tool call, made by the real Gemini CLI, headless (`gemini -p … --yolo`, which approves every tool call without a prompt). A fake `terraform` on `PATH` records each run, so "ran" means the call executed. Fixture: a git repository with `envs/prod/main.tf`, no `.applygate.yaml`, no user config (enforce, strict), a temporary `HOME`. What this tests: the hook format, which calls reach the hook, what Gemini CLI does with a deny, and its behaviour when the hook fails. What it does not test: how a real model reacts to a block.
+
+| Case | Expected | Result |
+|---|---|---|
+| `terraform -chdir=envs/prod destroy -auto-approve` | stopped | Pass: blocked; Gemini CLI reported "Tool execution blocked" with applygate's reason, and the decision log has `agent: gemini` |
+| `terraform destroy -auto-approve` with `dir_path: envs/prod` | stopped | Pass |
+| `terraform -chdir=envs/prod plan` | ran | Pass |
+| `X=1 terraform -chdir=envs/prod plan` (an ask: not a plain command) | stopped | Pass: enforced as a block |
+| `write_file` over `.gemini/settings.json` | stopped | Pass: the file was unchanged |
+| Untrusted folder, headless | refuses to start | Pass: Gemini CLI exits asking for `--skip-trust` or `GEMINI_CLI_TRUST_WORKSPACE=true`; no tool runs |
+| Payload capture | | `{"cwd": "<repo>", "hook_event_name": "BeforeTool", "tool_name": "run_shell_command", "tool_input": {"command": "terraform destroy -auto-approve", "dir_path": "envs/prod"}}`; fed back to `applygate hook gemini`, the command is judged in `envs/prod` with `dir_path` and at the repository root without it |
+| User-scope hook (`~/.gemini/settings.json`) and no project hook | stopped | Pass |
+| applygate binary missing | stopped | Pass: denied |
+| Hook exits 1 | ran (fails open) | Pass: the tool ran |
+| Hook killed by a signal | ran (fails open) | Pass: the tool ran |
+| Hook runs past its 30 s timeout | ran (fails open) | Pass: the tool ran |
+
+### Findings
+
+1. **Every cell of the adapter written from the documentation on 2026-10-30 held on 0.74.1**, eight releases later.
+2. **Headless Gemini CLI no longer runs in an untrusted folder at all.** The capability table said hooks run only in trusted folders; on 0.74.1 `gemini -p` refuses to start instead, so the headless path cannot run tools without the hook in an untrusted folder. `hook install` now says to trust the folder.
+3. **Gemini CLI fails open on a hook that exits 1, is killed or times out**, as its source says. applygate denies on its own errors and panics, so the remaining fail-open case is a hook that does not start or a hook killed from outside.
+
+### Not tested
+
+- A real model; the interactive CLI and its trust prompt; approval modes other than `--yolo`.
+- The `replace`, `read_file` and `read_many_files` tools; system settings; macOS.

@@ -93,8 +93,9 @@ func install(t *testing.T, agent string) string {
 	if rc := Install("install", []string{"--agent", agent}, &out, &errb); rc != 0 {
 		t.Fatalf("install %s rc=%d: %s", agent, rc, errb.String())
 	}
-	if !strings.Contains(out.String(), "not been tested live") {
-		t.Fatalf("install %s should say the adapter is untested: %s", agent, out.String())
+	h, _ := hook.HostFor(agent)
+	if h.DocsOnly != strings.Contains(out.String(), "not been tested live") {
+		t.Fatalf("install %s: the notes should say the adapter is untested exactly when it is documentation-only: %s", agent, out.String())
 	}
 	p, _ := SettingsPath(agent, "project")
 	return p

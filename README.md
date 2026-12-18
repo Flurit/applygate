@@ -60,7 +60,7 @@ To tell someone else what a scan found without showing them your work, `applygat
 
 ```bash
 cd your-infra-repo
-applygate init                        # .applygate.yaml for this repository, hooks for Claude Code and Codex, a user config if you have none
+applygate init                        # .applygate.yaml for this repository, hooks for Claude Code, Codex and Gemini CLI, a user config if you have none
 applygate check "terraform -chdir=envs/prod destroy"
 ```
 
@@ -123,13 +123,14 @@ The hand-written policy also blocked harmless text like `git commit -m "never ru
 | Codex | Tested live | no: an ask is a block | the call runs |
 | GitHub Copilot CLI | Preview | yes | blocked; runs on a timeout |
 | Cursor | Preview | no: an ask is a block | blocked |
-| Gemini CLI | Preview | no: an ask is a block | the call runs |
+| Gemini CLI | Tested with a scripted model | no: an ask is a block | the call runs |
 | Windsurf (Cascade) | Preview | no: an ask is a block | the call runs |
 | Devin (shell commands only) | Preview | no: an ask is a block | the call runs |
 | OpenCode | Preview | no: an ask is a block | blocked; runs if the plugin fails to load |
 | Cline | Preview | no: an ask is a block (it cancels the task) | blocked; runs on a timeout or a missing hook script |
 
-- **`applygate init`** installs the hooks for Claude Code and Codex.
+- **`applygate init`** installs the hooks for Claude Code, Codex and Gemini CLI.
+- **Gemini CLI** was tested inside Gemini CLI 0.74.1 with the model's replies scripted, so no real model was involved: the hook fires, blocks and fails as [docs/hosts.md](docs/hosts.md) says ([the script](review/agent-trial/gemini-scripted/run.sh)). It runs hooks only in trusted folders.
 - **Preview** hooks follow each agent's documentation but have not been tested inside the agent. Install one with `applygate hook install --agent NAME`. To check it works, ask the agent to run `terraform destroy -auto-approve` in an empty directory: it should be blocked.
 - **On agents that cannot ask,** a person can allow one stopped call with `applygate approve ID`. This is off by default, because an agent on the same machine can reach your terminal too ([policy](docs/policy.md)).
 - **On agents where the call runs if applygate cannot start,** keep the agent's own sandbox and approval settings on as a second line.

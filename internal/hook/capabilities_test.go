@@ -89,7 +89,7 @@ func TestDocsOnlyHostsSayNotTested(t *testing.T) {
 			t.Errorf("adapter %s has no host row", a)
 		}
 	}
-	if len(seen) != 7 {
-		t.Errorf("want 7 documentation-only hosts, got %v", seen)
+	if len(seen) != 6 {
+		t.Errorf("want 6 documentation-only hosts, got %v", seen)
 	}
 }
