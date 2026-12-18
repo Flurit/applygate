@@ -2,6 +2,17 @@
 
 What to do when you upgrade from an earlier release. Every change is in [CHANGELOG.md](../CHANGELOG.md).
 
+## To v0.10.0
+
+More commands are blocked or asked about, most of them in repositories with no `.applygate.yaml`. Nothing needs doing unless one of the costs below lands on a command you run often. Hooks, configs and trust carry over as they are, and the plugin exception under v0.6.1 below holds here too.
+
+- **Asked about everywhere now:** an in-place edit of files named at run time (`grep -rl X . | xargs sed -i …`, `sed -i … $(…)`), a job handed to a scheduler (`crontab FILE`, `crontab -e`, `at`, `batch`, `systemd-run`, `launchctl load`), and code that decodes text and runs it. A `sed -i` over a pattern with an extension such as `src/*.go` is not asked about.
+- **Asked about in a repository with no config too,** as they already were in one with a config: a variable that makes programs load code (`BASH_ENV`, `ENV=FILE`, `LD_PRELOAD`, `LD_AUDIT`, `DYLD_INSERT_LIBRARIES`, `PYTHONSTARTUP`, `PERL5OPT`, `RUBYOPT`, `PROMPT_COMMAND`, `ZDOTDIR`, `NODE_OPTIONS` with `--require`, `--import` or `--loader`) and `nsenter`.
+- **Blocked now:** a host's settings directory handed whole to a container or a mount (`docker run -v ~/.claude:/c …`, read-only too), the applygate binary or hook process reached by a looked-up path or name (`rm "$(which applygate)"`, `pkill -f applygate`), a clone or download that fills a directory that holds or could hold a guard file, and a guard file read to be sent (`curl -d @.claude/settings.json`).
+- **`gh run download` and `gh release download` without `-D`,** at a repository or session root, are blocked, as `tar -xf` there is. Give them a directory outside the root (`-D /tmp/artifacts`).
+- **Fewer false blocks:** a `sed -i` script with colons, `tar --exclude=.git`, a `gh api` endpoint that names a guard file, `gh api graphql` queries, and `git checkout -- FILE` of regular files are judged as the reads or narrow edits they are.
+- **`applygate scan`** judges past calls with the new rules, so a scan from v0.10.0 can show more asks than one from v0.9.1 on the same sessions.
+
 ## To v0.9.1
 
 Nothing to do when you come from v0.9.0. v0.9.1 is v0.9.0 built with Go 1.26.12, for three advisories in Go's `net/http` (GO-2026-7049, GO-2026-7051, GO-2026-7052); it changes no rule, verdict or default, and hooks, configs and trust carry over as they are. The plugin exception under v0.6.1 below holds here too. From a release before v0.9.0, read the section below as well.
