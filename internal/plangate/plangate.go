@@ -214,14 +214,26 @@ func Evaluate(in Input, rules *Rules) (*Result, error) {
 		// protection off but a final snapshot kept) is allowed and recorded as
 		// an Info note. A create removes nothing, and the replace/destroy rules
 		// already gate the actual loss, so this stays off the critical path.
+		//
+		// Deletion protection that the configuration leaves unset counts as
+		// off: the AWS provider (6.x) sends null for it, and AWS then creates
+		// the database unprotected. A value known only after apply is neither
+		// on nor off.
 		if acts.Create() && dbWithFinalSnapshot[rc.Type] {
-			dpOff := isBool(after, "deletion_protection", false)
+			dpUnknown := afterUnknownAt(rc, "deletion_protection")
+			dpOff := !dpUnknown && !isBool(after, "deletion_protection", true)
 			skip := isBool(after, "skip_final_snapshot", true)
+			dpText := "deletion protection off"
+			if dpOff && after["deletion_protection"] == nil {
+				dpText = "deletion protection not set (off)"
+			}
 			switch {
 			case dpOff && skip:
-				crit(&unprotectedCreate, rc.Address+": created with deletion protection off and the final snapshot skipped")
+				crit(&unprotectedCreate, rc.Address+": created with "+dpText+" and the final snapshot skipped")
 			case dpOff:
-				reducedCreate = append(reducedCreate, rc.Address+": created with deletion protection off (a final snapshot is still taken)")
+				reducedCreate = append(reducedCreate, rc.Address+": created with "+dpText+" (a final snapshot is still taken)")
+			case skip && dpUnknown:
+				reducedCreate = append(reducedCreate, rc.Address+": created with the final snapshot skipped (deletion protection is known only after apply)")
 			case skip:
 				reducedCreate = append(reducedCreate, rc.Address+": created with the final snapshot skipped (deletion protection is on)")
 			}

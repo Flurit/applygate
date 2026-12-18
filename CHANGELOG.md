@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Behaviour change: a database created with deletion protection not set counts as unprotected.** The AWS provider (6.x) leaves `deletion_protection` null when the configuration does not set it, and AWS then creates the database with protection off. The plan check counted only an explicit `false`, so an `aws_db_instance` or `aws_rds_cluster` (also DocumentDB and Neptune clusters) with `skip_final_snapshot = true` and no `deletion_protection` was allowed with the note "deletion protection is on". It is now `stateful-unprotected-create`, so a protected tier asks, and the evidence says "deletion protection not set (off)". With a final snapshot kept it is an Info note, as an explicit `false` was. A value known only after apply is not counted as off. Found while trying the Atlantis example with Terraform 1.17.3 and the AWS provider 6.75.0; the plan is kept as `testdata/real_plan/create_db_unset_protection.show.json`.
+
 ## v0.10.0 (2026-12-15)
 
 Closes the ways past the hook that the project found in December ([docs/bypasses.md](docs/bypasses.md); none was reported from outside), most of them in repositories with no `.applygate.yaml`, and removes several false blocks found by running `applygate scan` on real sessions. More commands are blocked or asked about than in v0.9.1; the costs are listed with each change. Built with Go 1.27.5. Hooks, configs and trust carry over; [docs/upgrading.md](docs/upgrading.md) says what to check.
