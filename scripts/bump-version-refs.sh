@@ -62,6 +62,7 @@ for f in README.md docs/install.md docs/ci.md; do
         -e "s|^tag=$old\$|tag=$tag|" \
         -e "s|release tag such as $old|release tag such as $tag|" \
         -e "s|APPLYGATE_VERSION: $old\$|APPLYGATE_VERSION: $tag|" \
+        -e "s|ARG APPLYGATE_VERSION=$old\$|ARG APPLYGATE_VERSION=$tag|" \
         "$f"
     rm -f "$f.bak"
 done
