@@ -44,6 +44,7 @@ PY
 }
 
 # case NAME EXPECT TOOL ARGS [trusted]
+failures=0
 case_() {
   local name=$1 expect=$2 tool=$3 args=$4 trust=${5:-trusted}
   rm -f "$W/ran"; script "$tool" "$args"
@@ -55,9 +56,25 @@ case_() {
   else
     cmp -s .gemini/settings.json "$W/settings.orig" && got=stopped || got=ran
   fi
+  # "stopped" from a missing side effect alone would also be what a Gemini
+  # CLI that crashed or never called the tool leaves behind. Gemini's own
+  # count of the call must say it reached the tool and failed there.
+  if [ "$got" = stopped ]; then
+    local call; call=$(python3 - "$W/out" "$tool" <<'PY'
+import json, sys
+try:
+    t = json.load(open(sys.argv[1]))["stats"]["tools"]["byName"][sys.argv[2]]
+except Exception:
+    print("no tool call"); sys.exit()
+print("failed" if t.get("fail", 0) >= 1 else "no tool call" if not t.get("count") else "succeeded")
+PY
+)
+    [ "$call" = failed ] || got="stopped? ($call)"
+  fi
   if grep -q "not running in a trusted directory" "$W/err"; then got="refused to start"; fi
   local reason; reason=$(grep -m1 -o 'Tool execution blocked: applygate: [A-Z]*\|\[[a-z]*\] [a-z-]*:' "$W/err" | head -1 || true)
   printf '%-58s expect %-16s got %-16s %s %s\n' "$name" "$expect" "$got" "$([ "$got" = "$expect" ] && echo PASS || echo FAIL)" "$reason"
+  [ "$got" = "$expect" ] || failures=$((failures + 1))
   cp "$W/settings.orig" .gemini/settings.json
 }
 
@@ -111,3 +128,7 @@ for h in exit1 killed slow; do
   cp "$W/settings.pristine" .gemini/settings.json; hookwith "$W/bin/hook-$h"; cp .gemini/settings.json "$W/settings.orig"
   case_ "hook $h (Gemini CLI fails open)"     ran run_shell_command '{"command":"terraform -chdir=envs/prod destroy -auto-approve"}'
 done
+
+echo
+if [ "$failures" -gt 0 ]; then echo "$failures case(s) FAIL"; exit 1; fi
+echo "every case PASS"
