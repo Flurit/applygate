@@ -2,7 +2,7 @@
 
 When AI coding agents can reach infrastructure, auditors ask what stops an agent from changing production unreviewed, and how you would show it. This page maps what applygate produces to the change-management and access controls of SOC 2 and ISO/IEC 27001:2022, and says how much each output is worth as evidence.
 
-**This is not audit advice.** applygate does not make a system compliant, and no control is met by installing a tool. Whether something counts as evidence is your auditor's call. Use this page as a starting point for that conversation, and check the control wording against the standards themselves: the control names here come from ISO/IEC 27001:2022 Annex A and the AICPA 2017 Trust Services Criteria (revised points of focus, 2022). The AICPA's draft 2027 criteria move change management out of CC8.1 into new CC7 criteria. The mapping below uses today's numbering.
+**This is not audit advice.** applygate does not make a system compliant, and no control is met by installing a tool. Whether something counts as evidence is your auditor's call. Use this page as a starting point for that conversation, and check the control wording against the standards themselves: the control names here come from ISO/IEC 27001:2022 Annex A and the AICPA 2017 Trust Services Criteria (revised points of focus, 2022). The AICPA's exposure draft of 2027 criteria (October 2026) renumbers the criteria, including every SOC 2 criterion used here: by published summaries of it, change management becomes a new CC7, split in three, access moves from CC6 to CC5, and system operations from CC7 to CC6. The mapping below uses today's numbering; check the final text before you rely on a number.
 
 ## What applygate gives you, by strength
 
@@ -11,7 +11,7 @@ When AI coding agents can reach infrastructure, auditors ask what stops an agent
 | [The plan check in CI](ci.md): every saved plan is judged before apply, the job fails on a block, and the verdict and findings are written to the job summary and (with `comment: true`) to the pull request | Your CI system's run history and the pull request | **Strong.** It runs on every change, outside the agent's machine, and its record sits next to the change and its approval |
 | [Environment tiers](config.md) in a reviewed `.applygate.yaml`: which directories, workspaces and backends are protected | The repository, under version control and review | **Medium.** The rules are documented and their changes reviewed. They decide verdicts; they do not record them |
 | [The credential audit](credentials.md) (`applygate doctor --creds`, `scan --boundary`): can the agent's credentials change production without a person? | The output of a run, which you keep yourself | **Medium, at one point in time.** It shows a state on one machine when it ran, from a sample of destructive actions; it is not continuous monitoring |
-| [A managed install](managed.md): a root-owned hook that the agent's user cannot change or switch off in Claude Code | The machine's configuration | **Medium.** It shows the control cannot be removed by the agent's user. It covers Claude Code on macOS and Linux |
+| [A managed install](managed.md): a root-owned hook that the agent's user cannot change or switch off in Claude Code | The machine's configuration | **Medium.** It is designed so the agent's user cannot change or remove the control; [managed.md](managed.md) says what has been tested so far. It covers Claude Code on macOS and Linux |
 | [The hook's decision log](config.md): each judged tool call with time, agent, session, directory, command (secrets redacted), verdict and mode | `~/.local/state/applygate/decisions.jsonl` on each developer's machine, rotated at 64 MiB | **Weak, supporting only.** It is local, it belongs to the user the agent runs as, and it is not tamper-evident or collected centrally. [managed.md](managed.md) says to treat it as a record, not evidence |
 
 ## The controls
@@ -37,7 +37,7 @@ These controls ask that access follows least privilege, and that privileged acce
 
 ### Configuration of the control itself: ISO 27001 A.8.9
 
-A [managed install](managed.md) puts the hook, its config and its binary under root, and with `--exclusive` Claude Code runs only managed hooks. `applygate doctor` checks the install. That gives a defined, approved configuration that the agent's user cannot change. Without it, the hook protects itself on a best-effort basis, which an auditor should not count on.
+A [managed install](managed.md) puts the hook, its config and its binary under root, and with `--exclusive` Claude Code runs only managed hooks. `applygate doctor` checks the install. That gives a defined, approved configuration, designed so the agent's user cannot change it; [managed.md](managed.md) says what has been tested. Without it, the hook protects itself on a best-effort basis, which an auditor should not count on.
 
 ### Logging and monitoring: SOC 2 CC7.2, ISO 27001 A.8.15 and A.8.16
 
