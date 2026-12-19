@@ -17,6 +17,16 @@ func first(ss []string, n int) []string {
 }
 
 func nextStep(c classify.Class, engine string) string {
+	if classify.IsDatabase(engine) {
+		switch c {
+		case classify.Destroy:
+			return "Do not retry or rephrase this. Destroying data here needs a human: tell the user what you intended, on which database, and let them run it outside the agent."
+		case classify.Dynamic:
+			return "Give the SQL on the command line (psql -c, mysql -e, sqlite3 DB 'SQL') or in a file the hook can read (psql -f), so it can be checked; or ask the user to run it."
+		case classify.Mutating:
+			return "This changes a database from a protected environment. Confirm with the user first."
+		}
+	}
 	tf := engine
 	if tf == "" || tf == "terragrunt" {
 		tf = "terraform"

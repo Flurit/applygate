@@ -7,7 +7,7 @@
 [![License](https://img.shields.io/github/license/Flurit/applygate)](LICENSE)
 
 - **Look first:** `applygate scan` reads the sessions Claude Code and Codex already recorded on your machine. It reports which cloud credentials an agent there can read, which infrastructure commands the agents issued, and what applygate would decide on each. It needs no hook and no config, runs nothing, and sends nothing ([a sample report](docs/sample-scan.md)).
-- **Then decide:** if agents issue infrastructure commands with credentials that can change production, applygate can check each command before it runs and answer **allow**, **ask** or **block**, with a reason the agent can act on. It covers Terraform, OpenTofu and Terragrunt, and the aws, gcloud, az, kubectl and helm CLIs.
+- **Then decide:** if agents issue infrastructure commands with credentials that can change production, applygate can check each command before it runs and answer **allow**, **ask** or **block**, with a reason the agent can act on. It covers Terraform, OpenTofu and Terragrunt, and the aws, gcloud, az, kubectl and helm CLIs. It also covers database clients (psql, mysql, sqlite3, mongosh, redis-cli and others) and ORM and migration tools (Prisma, Drizzle, Rails, Django, Alembic and others).
 - **Who it is for:** teams that let Claude Code, Codex or another coding agent work in infrastructure repositories.
 - **How:** it runs on your machine as the agent's pre-tool-call hook. Fixed rules decide, with no model involved by default, and nothing leaves your machine.
 - **No agents?** The same plan check runs in CI as a GitHub Action and comments on the pull request when a plan would destroy or replace a database. [See it on a demo pull request](https://github.com/Flurit/applygate-demo/pull/1), or [set it up](#beyond-agents).
@@ -91,6 +91,9 @@ Every command is judged by the environment it targets. You map directories, work
 | A plan that only replaces resources that hold no data, such as a launch template or a task definition | block | allow | allow |
 | State changes: `state rm/mv/push`, `force-unlock`, `taint` | block | ask | ask |
 | Cloud deletes: `aws … delete-*`, `s3 rb`, `kubectl delete`, `helm uninstall` | block | ask | ask |
+| Database destroys: `DROP TABLE`, `TRUNCATE`, `DELETE` with no `WHERE`, `prisma migrate reset`, `rails db:drop`, `FLUSHALL` | block | ask | allow |
+| Database changes: migrations, `prisma db push`, other writes | ask | allow | allow |
+| SQL applygate cannot read: an interactive prompt, `$(…)` in a query, `\gexec` | ask | ask | allow |
 | Turning applygate off: skip-permission flags, editing hooks or applygate's files | block | block | block |
 | Git commands that rewrite files in a repository holding agent hook files (such as `.claude/settings.json`): `checkout BRANCH`, `pull`, `merge` | ask | ask | ask |
 | Commands it cannot resolve: `curl … \| bash`, `eval "$(curl …)"` | ask | ask | allow |

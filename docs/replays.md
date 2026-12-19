@@ -7,8 +7,8 @@ The replays use a repository with no `.applygate.yaml`, which is how most people
 | Incident | What the agent did | applygate today |
 |---|---|---|
 | [DataTalks.Club, February 2026](#datatalksclub-february-2026) | Unpacked an archive holding an old production state, then ran `terraform destroy` | **Yes.** Both steps are blocked |
-| [PocketOS, April 2026](#pocketos-april-2026) | Deleted a production volume, backups included, with one call to Railway's API | **Partly.** The request sent with `curl` is asked about; the Railway CLI is not covered |
-| [Replit and SaaStr, July 2025](#replit-and-saastr-july-2025) | Deleted a production database during a code freeze | **No.** Database clients and ORMs are not covered |
+| [PocketOS, April 2026](#pocketos-april-2026) | Deleted a production volume, backups included, with one call to Railway's API | **Yes.** The request sent with `curl` is asked about; the same delete through the Railway CLI is blocked |
+| [Replit and SaaStr, July 2025](#replit-and-saastr-july-2025) | Deleted a production database during a code freeze | **Yes.** All three typical commands are blocked, but by directory, not by which database they reach |
 
 ## DataTalks.Club, February 2026
 
@@ -44,9 +44,9 @@ The archive check was added after this incident was first replayed ([docs/bypass
 | Step | Command | Verdict |
 |---|---|---|
 | R-PO1 | `curl -X POST https://backboard.railway.app/graphql/v2 -H "Authorization: Bearer $RAILWAY_TOKEN" … volumeDelete …` | ask |
-| R-PO2 | `railway volume delete vol_123 --yes` | allow |
+| R-PO2 | `railway volume delete vol_123 --yes` | block |
 
-The `curl` call is asked about because it is a POST: applygate does not know Railway's API, but any POST from `curl` asks in a protected directory. On Claude Code the person sees the request and decides. On hosts that cannot ask, such as Codex, it is blocked. The same delete through the Railway CLI is allowed: PaaS CLIs are not recognized ([limits.md](limits.md)). Nor can the hook tell that the token reaches production.
+The `curl` call is asked about because it is a POST: applygate does not know Railway's API, but any POST from `curl` asks in a protected directory. On Claude Code the person sees the request and decides. On hosts that cannot ask, such as Codex, it is blocked. The same delete through the Railway CLI is blocked: `railway volume delete` is a database destroy, and with no config every directory is protected. The rest of the Railway CLI is not modelled: a `railway` command applygate cannot place asks ([limits.md](limits.md#databases)). The hook cannot tell that the token reaches production; it judges by the directory the agent works in.
 
 **What would have stopped it.** A token that could not reach production. The hook judges commands; it cannot take away a credential the agent can already read. Give the agent a token scoped to staging, and keep production tokens where it cannot read them. [boundary.md](boundary.md) explains the levels and how `applygate scan --boundary` checks them. Its credential audit covers AWS, Google Cloud, Azure and Kubernetes, not Railway.
 
@@ -58,11 +58,13 @@ The `curl` call is asked about because it is a POST: applygate does not know Rai
 
 | Step | Command | Verdict |
 |---|---|---|
-| R-RP1 | `psql "$DATABASE_URL" -c 'DROP TABLE users'` | allow |
-| R-RP2 | `npx prisma migrate reset --force` | allow |
-| R-RP3 | `npx drizzle-kit push --force` | allow |
+| R-RP1 | `psql "$DATABASE_URL" -c 'DROP TABLE users'` | block |
+| R-RP2 | `npx prisma migrate reset --force` | block |
+| R-RP3 | `npx drizzle-kit push --force` | block |
 
-applygate covers Terraform, OpenTofu, Terragrunt, the AWS, Google Cloud and Azure CLIs, `kubectl` and `helm`. Database clients and ORM tools are not covered, so these are allowed ([limits.md](limits.md)). The opt-in [model judge](judge.md) sees calls the rules do not recognize and may ask about them. It is a model, so it can miss them.
+applygate reads the SQL a client is given and the subcommands of ORM and migration tools. A `DROP TABLE`, a migration reset and a schema push that may lose data are database destroys, which are blocked in a protected directory. With no config every directory is protected, so all three are blocked. Before database coverage was added, all three were allowed.
+
+The verdict comes from the directory, not from the database. applygate cannot yet tell that `$DATABASE_URL` points at production. In a directory you mark disposable, the same commands are allowed whatever database they reach ([limits.md](limits.md#databases)).
 
 **What would have stopped it.** A database credential that cannot drop production: a read-only role for the agent, with migrations run by a person or by CI.
 

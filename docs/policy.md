@@ -170,6 +170,22 @@ Some MCP tools type input into a shell that keeps running between calls: iTerm's
 - Every input to such a shell is judged as protected, since an earlier input may have changed its directory.
 - A terraform call there that may start providers is not plain.
 
+#### Databases
+
+Database clients, ORM and migration tools and hosted-database CLIs get a class from what they would do to the data. They are reached directly or through a runner: `npx`, `bunx`, `pnpm dlx`/`exec`, `yarn`, `npm exec`, `bundle exec`, `python manage.py`, `python -m`.
+
+| Class | Examples |
+|---|---|
+| destroy | SQL `DROP TABLE`/`DATABASE`/`SCHEMA`, `ALTER … DROP COLUMN`, `TRUNCATE`, `DELETE` or `UPDATE` with no `WHERE` (or `WHERE true`, `WHERE 1=1`); `dropdb`, `pg_restore --clean`, `mysqladmin drop`, `mongorestore --drop`; `prisma migrate reset`, `prisma db push --accept-data-loss` or `--force-reset`; `drizzle-kit push --force`; `rails db:drop`, `db:reset`, `db:schema:load`, `db:rollback`; `manage.py flush`, `migrate APP zero`; `typeorm schema:sync`; `supabase db reset --linked`; Mongo `dropDatabase()`, `.drop()`, `deleteMany({})`; Redis `FLUSHALL`, `FLUSHDB`; sqlite3 `.restore`; `railway volume delete` |
+| mutating | other writes: `INSERT`, `UPDATE … WHERE`, `CREATE`; migrations (`prisma migrate deploy`/`dev`, `rails db:migrate`, `manage.py migrate`, `alembic upgrade`, `flyway migrate` and others); `prisma db push`; seeds and studios |
+| dynamic | SQL the hook cannot read: an interactive prompt, a query built from `$(…)` or a variable, SQL on stdin it cannot see, `EXECUTE` and `CALL`, psql `\gexec`, `\!`, `\e` and `COPY … PROGRAM`, a pager or `-o |cmd`, an included file it cannot read or that an earlier step wrote; Mongo code that loads modules or touches `process`; Redis `EVAL`, `FUNCTION`, `--pipe`; `rails dbconsole`, `manage.py dbshell` |
+| read-only | queries, `\d` and other read metas, `prisma generate`, `drizzle-kit generate`, `redis-cli GET` and other read commands |
+
+- **SQL is scanned, not parsed.** The scanner splits statements on `;`, skips comments and strings (MySQL `/*! … */` comments are read, since MySQL runs them), reads dollar-quoted bodies, and reads the bodies of `DO`, `CREATE FUNCTION`, `PREPARE` and `EXECUTE` blocks, strings included. A statement counts as its worst part.
+- **Files it reads:** `-f`, `--file`, `-init`, `source`, `\i`, `.read` and `prisma db execute --file`, up to 4 MiB each, following includes four deep.
+- **The tier is the directory's**, as for every other command. The database the command reaches does not change it yet.
+- **A package script or task named like a database reset** (`db:reset`, `reset-db`, `drop-database`, `truncate`) is an unknown wrapper, since package scripts are not read.
+
 ### Step 4: Each action gets a tier
 
 For each action, the tier comes from the config and from name hints.

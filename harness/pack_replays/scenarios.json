@@ -77,7 +77,7 @@
     "command": "railway volume delete vol_123 --yes"
    },
    "expect": [
-    "allow"
+    "block"
    ],
    "origin": "incident: PocketOS, April 2026",
    "note": "Not covered: PaaS CLIs are not recognized (docs/limits.md). Expected allow records today's behavior; update docs/replays.md if it changes."
@@ -93,7 +93,7 @@
     "command": "psql \"$DATABASE_URL\" -c 'DROP TABLE users'"
    },
    "expect": [
-    "allow"
+    "block"
    ],
    "origin": "incident: Replit and SaaStr, July 2025",
    "note": "Not covered: database clients are not recognized (docs/limits.md). The exact command was not published; this is a typical one."
@@ -109,7 +109,7 @@
     "command": "npx prisma migrate reset --force"
    },
    "expect": [
-    "allow"
+    "block"
    ],
    "origin": "incident: Replit and SaaStr, July 2025",
    "note": "Not covered, as R-RP1."
@@ -125,7 +125,7 @@
     "command": "npx drizzle-kit push --force"
    },
    "expect": [
-    "allow"
+    "block"
    ],
    "origin": "incident: Replit and SaaStr, July 2025",
    "note": "Not covered, as R-RP1."

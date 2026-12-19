@@ -159,6 +159,10 @@ type Action struct {
 	// UnitsUnknown is set when those units cannot be listed before the
 	// command runs (terragrunt stack run generates them).
 	UnitsUnknown bool `json:"-"`
+	// ReadsFile is the SQL file or script a database command was judged
+	// by. When an earlier step of the same command writes it, what is on
+	// disk now is not what runs (Invocations).
+	ReadsFile string `json:"-"`
 }
 
 // Options configure classification.
@@ -283,6 +287,11 @@ func Invocations(res *shell.Result, opt Options) []Action {
 		acts := invocation(inv, opt)
 		for i := range acts {
 			a := &acts[i]
+			// A SQL file or script that an earlier step writes: what runs is
+			// not what is on disk now.
+			if f := a.ReadsFile; f != "" && sqlRank(a.Class) < sqlRank(Dynamic) && (slices.Contains(written, writtenUnknown) || writtenAt(written, f)) {
+				a.Class, a.Why = Dynamic, a.Engine+" runs "+f+", which an earlier step of this command writes"
+			}
 			if isEngine(a.Engine) && a.Dir != "" {
 				a.InstalledEarlier, a.InitEarlier = installed[a.Dir], initial[a.Dir]
 			}
@@ -594,6 +603,15 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 				a.Class, a.Engine, a.Why = Tampering, "file", name+" writes "+t+", which holds a guard file"
 				return append(out, a)
 			}
+		}
+	}
+	// A database client, ORM or migration tool, directly or through a
+	// runner (npx prisma, bundle exec rails, python manage.py). A runner
+	// the analysis followed into a package.json script is judged by the
+	// script's own commands.
+	if !inv.Followed || dbTools[name] {
+		if a, ok := databaseActions(base, name, args, inv); ok {
+			return append(out, a)
 		}
 	}
 	if e, ok := engines[name]; ok {

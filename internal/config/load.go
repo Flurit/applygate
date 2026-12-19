@@ -550,6 +550,11 @@ func init() {
 		"nerdctl", "terraform", "tofu", "terragrunt", "make", "gmake", "perl", "ruby", "python", "python3", "lua", "php", "java"} {
 		wellKnown[n] = true
 	}
+	// The database clients and migration tools: a wrapper of the same name
+	// would hide the SQL or the subcommand that destroys data.
+	for _, n := range classify.DatabaseTools() {
+		wellKnown[n] = true
+	}
 }
 
 // ShellWrappers returns the configured wrappers keyed by program name.
