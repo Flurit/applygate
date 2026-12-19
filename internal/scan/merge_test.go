@@ -75,18 +75,19 @@ func TestReadShareChecksWhatOthersSend(t *testing.T) {
 		t.Fatalf("a report scan wrote is refused: %v", err)
 	}
 	for name, s := range map[string]string{
-		"schema":      `{"schema": 2}`,
-		"negative":    `{"schema": 1, "tool_calls": -1}`,
-		"huge":        `{"schema": 1, "infrastructure": {"block": 9999999999999999}}`,
-		"agent":       `{"schema": 1, "sessions": {"<b>x</b>": 1}}`,
-		"level":       `{"schema": 1, "boundary": {"checked": true, "level": 7}}`,
-		"check":       `{"schema": 1, "boundary": {"checked": true, "checks": {"L9": {}}}}`,
-		"merged":      `{"schema": 1, "machines": 3}`,
-		"not json":    `schema: 1`,
-		"days":        `{"schema": 1, "days": -3}`,
-		"map count":   `{"schema": 1, "other_shell": {"asks_by_reason": {"another reason": -2}}}`,
-		"two reports": string(good) + string(good),
-		"trailing":    string(good) + "x",
+		"schema":        `{"schema": 2}`,
+		"negative":      `{"schema": 1, "tool_calls": -1}`,
+		"huge":          `{"schema": 1, "infrastructure": {"block": 9999999999999999}}`,
+		"agent":         `{"schema": 1, "sessions": {"<b>x</b>": 1}}`,
+		"level":         `{"schema": 1, "boundary": {"checked": true, "level": 7}}`,
+		"check":         `{"schema": 1, "boundary": {"checked": true, "checks": {"L9": {}}}}`,
+		"merged":        `{"schema": 1, "machines": 3}`,
+		"not json":      `schema: 1`,
+		"days":          `{"schema": 1, "days": -3}`,
+		"map count":     `{"schema": 1, "other_shell": {"asks_by_reason": {"another reason": -2}}}`,
+		"unknown agent": `{"schema": 1, "sessions": {"click-this-link": 1}}`,
+		"two reports":   string(good) + string(good),
+		"trailing":      string(good) + "x",
 	} {
 		if _, err := readShareString(t, s); err == nil {
 			t.Errorf("%s: %s was accepted", name, s)
@@ -98,6 +99,16 @@ func TestReadShareChecksWhatOthersSend(t *testing.T) {
 	}
 	if r.Applygate != "unknown" || len(r.OtherShell.AsksByReason) != 1 || r.OtherShell.AsksByReason["another reason"] != 3 {
 		t.Errorf("unknown text kept: %+v", r)
+	}
+	for v, want := range map[string]string{"0.10.0": "0.10.0", "v0.11.0-rc.1": "v0.11.0-rc.1", "dev": "dev",
+		"visit-evil-example-com-now": "unknown", "1.2.3-" + strings.Repeat("x", 40): "unknown"} {
+		r, err := readShareString(t, `{"schema": 1, "applygate": "`+v+`"}`)
+		if err != nil || r.Applygate != want {
+			t.Errorf("version %q read as %q (%v), want %q", v, r.Applygate, err, want)
+		}
+	}
+	if _, err := readShareString(t, `{"schema": 1, "sessions": {"claude": 1, "gemini": 2}}`); err != nil {
+		t.Errorf("an agent applygate knows is refused: %v", err)
 	}
 }
 

@@ -7,8 +7,11 @@ import (
 	"io"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+
+	"github.com/Flurit/applygate/internal/hook"
 )
 
 // Merged is the sum of several machines' `scan --share --json` reports, as
@@ -35,8 +38,8 @@ type Merged struct {
 const maxShareCount = 1 << 40
 
 var (
-	agentKeyRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
-	shareVerRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+-]{0,63}$`)
+	// shareVerRe is a release (0.10.0, 0.11.0-rc.1) or a local build (dev).
+	shareVerRe = regexp.MustCompile(`^(dev|v?[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[0-9A-Za-z.]{1,20})?)$`)
 	// shareReasons is every kind ShareReason returns.
 	shareReasons = map[string]bool{
 		"a variable set in the command (X=... cmd)":                    true,
@@ -53,8 +56,10 @@ var (
 
 // ReadShare reads one `scan --share --json` report. The file comes from
 // someone else, so it is checked: a known schema, no negative or huge
-// counts, agent names that are plain words, and reasons of the fixed kinds
-// (any other reason counts as "another reason").
+// counts, agent names applygate knows, a version in release form (any
+// other becomes "unknown"), and reasons of the fixed kinds (any other
+// reason counts as "another reason"). So no text of the sender's choosing
+// reaches the result.
 func ReadShare(r io.Reader) (ShareReport, error) {
 	var rep ShareReport
 	var raw json.RawMessage
@@ -87,8 +92,8 @@ func ReadShare(r io.Reader) (ShareReport, error) {
 	}
 	for _, m := range []map[string]int{rep.Sessions, rep.OtherShell.AsksByAgent} {
 		for k := range m {
-			if !agentKeyRe.MatchString(k) {
-				return rep, fmt.Errorf("agent name %q is not a plain word", k)
+			if !slices.Contains(hook.Agents, k) {
+				return rep, fmt.Errorf("agent name %q is not one applygate knows", k)
 			}
 		}
 	}
