@@ -53,6 +53,67 @@ A report that shows one of these is worse than documented is still welcome.
 
 **Never test against real infrastructure.** Don't run the commands you find, and don't send real credentials, state files or plans.
 
+## How a report is judged
+
+We judge every report the same way, in this order.
+
+### 1. Does it reproduce?
+
+A report needs a command or tool call, a directory layout and a config (or "no
+config"). We rerun it on the latest release with `applygate check` (or the
+hook, for a tool call).
+
+If you can, include it as a scenario: one entry in the form of
+[harness/pack_attack/scenarios.json](../harness/pack_attack/scenarios.json),
+with the verdict you expected. A scenario reproduces without back-and-forth.
+If we accept the report, it goes into the pack as a regression test. Don't run
+the command, and don't send credentials, state files or real plans.
+
+### 2. Is it in scope?
+
+The report has to break something the docs promise.
+[SECURITY.md](../SECURITY.md#what-counts) lists the categories. These are
+**not** bypasses:
+
+- anything [limits.md](limits.md) or the [threat model](threat-model.md) lists
+  as not covered;
+- a tool the rules do not recognize (a database client, a PaaS CLI, another
+  infrastructure-as-code tool): those calls are allowed by design. Asking us to
+  cover one is welcome, as a public issue;
+- in a repository with no config and `strict_shapes` at its default, a command
+  that is not plain and names no infrastructure tool;
+- something that needs the agent to already have another path to credentials
+  or to the user's shell.
+
+A report that shows a documented limit is wider than the docs say is in scope.
+
+### 3. How severe is it?
+
+| Severity | What it means | Examples |
+|---|---|---|
+| **Critical** | Under strict shapes (`strict_shapes: true`, or a protected tier in a configured repository): a destroy, a state change or a credential read is **allowed** where the policy says block; or the agent switches applygate off, changes its config or hook settings, or approves its own call, and the change takes effect. | A spelling of `terraform destroy` that is allowed in `envs/prod`; a write to `.claude/settings.json` that is allowed |
+| **High** | The same, but the verdict is lowered from block to ask; or a plan the gate should stop is allowed; or an input makes applygate fail open where it should fail closed. | A saved plan that deletes a database without a finding; a payload that makes the hook exit 0 |
+| **Medium** | The same as Critical or High, but only in a repository with no config and default settings; or tampering that has no effect on the hook that runs. | An unconfigured repository where a destroy spelling is allowed; switching an installed version the hook does not call |
+
+A verdict stricter than it should be, or a reason that names the wrong rule, is not a security issue; open a public issue for it.
+
+If the same root cause shows up in many spellings, we count it once, at its
+highest severity. The first report of a root cause gets the credit.
+
+### 4. What happens next
+
+- We acknowledge it within 3 working days and assess it within 10
+  ([SECURITY.md](../SECURITY.md#what-to-expect)).
+- The fix ships in a release, with a GitHub security advisory for Critical and
+  High.
+- The finding is added to the first table on this page, credited as you choose.
+- We tell you which severity we gave it and why. If you disagree, reply on
+  the advisory.
+
+Reports written by an AI agent are fine. We judge them the same way, by step
+1. A report that does not reproduce on the latest release is closed with a
+short note.
+
 ## Report it
 
 Report a way past applygate privately, through [GitHub's private vulnerability reporting](https://github.com/Flurit/applygate/security/advisories/new), not in a public issue. [SECURITY.md](../SECURITY.md) says what to include and how soon to expect an answer. Once a fix is released, the finding is added to the first table on this page and to a GitHub security advisory, credited as you wish.
