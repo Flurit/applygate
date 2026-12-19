@@ -330,3 +330,42 @@ func TestScanShareHoldsCountsOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestScanMergeAddsUpShareFiles(t *testing.T) {
+	scanHome(t)
+	noCloud(t)
+	var out, errb bytes.Buffer
+	if code := run([]string{"scan", "--share", "--json"}, nil, &out, &errb); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.json"), filepath.Join(dir, "b.json")
+	for _, p := range []string{a, b} {
+		if err := os.WriteFile(p, out.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := run([]string{"scan", "--merge", a, b}, nil, &out, &errb); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	for _, want := range []string{
+		"applygate scan summary of 2 machines, the last 30 days\nIn the last 30 days on 2 machines, agents issued 10 infrastructure commands",
+		"sessions           4 (claude 2, codex 2)",
+		"infrastructure     10: block 8, ask 0, allow 0, saved plans 2",
+		"boundary levels    L0 2, L1 0, L2 0, L3 0",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, out.String())
+		}
+	}
+	out.Reset()
+	if code := run([]string{"scan", "--merge", "--json", a, b}, nil, &out, &errb); code != 0 || !strings.Contains(out.String(), `"machines": 2`) {
+		t.Errorf("--merge --json: exit %d: %s%s", code, out.String(), errb.String())
+	}
+	for _, args := range [][]string{{"scan", "--merge"}, {"scan", "--merge", "--days", "7", a}, {"scan", "--merge", "--share", a}} {
+		if code := run(args, nil, &out, &errb); code != 2 {
+			t.Errorf("%v: exit %d, want 2", args, code)
+		}
+	}
+}

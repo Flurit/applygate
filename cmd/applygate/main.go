@@ -57,6 +57,8 @@ Usage:
                                       needed, nothing is run. --boundary also asks the cloud what the credentials
                                       here can do; --share prints counts only, to send to someone else (--json:
                                       the same counts as one JSON object)
+  applygate scan --merge [--json] FILE...
+                                      add up the scan --share --json files of several machines
   applygate report [--log FILE]        summarize the decision log
   applygate suggest [--log FILE] [--root DIR] [--out FILE]
                                       propose a .applygate.yaml from the observe-mode log: environments

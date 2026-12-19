@@ -217,18 +217,35 @@ func ShareReason(why string) string {
 // path, no repository, account or program name. It is what a person can send
 // to someone outside their organization.
 func (s Summary) RenderShare(w io.Writer, o RenderOptions) {
-	r := s.Share(o)
-	window := "every session kept"
-	if o.Days > 0 {
-		window = fmt.Sprintf("the last %d days", o.Days)
+	s.Share(o).writeText(w, nil)
+}
+
+// writeText writes a report as the text of --share; m is set when the
+// report is the sum of several machines (scan --merge).
+func (r ShareReport) writeText(w io.Writer, m *Merged) {
+	if m == nil {
+		fmt.Fprintf(w, "applygate %s scan summary, %s\n", r.Applygate, window(r.Days))
+		fmt.Fprintln(w, r.Headline())
+	} else {
+		fmt.Fprintf(w, "applygate scan summary of %s machine%s, %s\n", num(m.Machines), plural(m.Machines), window(r.Days))
+		fmt.Fprintln(w, r.headline(m.Machines))
 	}
-	fmt.Fprintf(w, "applygate %s scan summary, %s\n", o.Version, window)
-	fmt.Fprintln(w, r.Headline())
 	fmt.Fprintln(w, "Counts only: no command, path, repository, account or program name is in this text.")
+	if m != nil {
+		var vs []string
+		for _, kv := range topN(m.Versions, len(m.Versions)) {
+			vs = append(vs, fmt.Sprintf("%s (%s)", kv.k, num(kv.n)))
+		}
+		fmt.Fprintf(w, "\nmachines           %s; applygate %s\n", num(m.Machines), strings.Join(vs, ", "))
+	}
 
 	fmt.Fprintf(w, "\nsessions           %s (claude %s, codex %s)\n", num(r.Sessions["claude"]+r.Sessions["codex"]), num(r.Sessions["claude"]), num(r.Sessions["codex"]))
 	fmt.Fprintf(w, "tool calls         %s; judged %s; directory gone %s; decision failed %s\n", num(r.ToolCalls), num(r.Judged), num(r.DirectoryGone), num(r.DecisionFailed))
-	fmt.Fprintf(w, "repositories       %s, %s with a trusted config\n", num(r.Repositories), num(r.ReposTrustedConfig))
+	if m == nil {
+		fmt.Fprintf(w, "repositories       %s, %s with a trusted config\n", num(r.Repositories), num(r.ReposTrustedConfig))
+	} else {
+		fmt.Fprintf(w, "repositories       %s, %s with a trusted config (summed: one used on two machines counts twice)\n", num(r.Repositories), num(r.ReposTrustedConfig))
+	}
 
 	in := r.Infrastructure
 	fmt.Fprintf(w, "\ninfrastructure     %s: block %s, ask %s, allow %s, saved plans %s\n", num(in.Total), num(in.Block), num(in.Ask), num(in.Allow), num(in.SavedPlans))
@@ -250,16 +267,27 @@ func (s Summary) RenderShare(w io.Writer, o RenderOptions) {
 		}
 	}
 
+	if m != nil {
+		l := m.BoundaryLevels
+		fmt.Fprintf(w, "\nboundary levels    L0 %d, L1 %d, L2 %d, L3 %d; checks failed to run %d; not checked %d\n",
+			l["L0"], l["L1"], l["L2"], l["L3"], l["not_checked"], l["none"])
+	}
 	switch b := r.Boundary; {
 	case b == nil:
 	case !b.Checked:
-		fmt.Fprintln(w, "\nboundary           not checked")
+		if m == nil {
+			fmt.Fprintln(w, "\nboundary           not checked")
+		}
 	default:
 		audit := "credentials not audited"
 		if c := b.Credentials; c != nil {
 			audit = fmt.Sprintf("credentials audited: %s with no destructive path to production, %s with one, %s not checked, %s in no named environment", num(c.OK), num(c.Fail), num(c.Unchecked), num(c.Unplaced))
 		}
-		fmt.Fprintf(w, "\nboundary           L%d of L3; %s\n", b.Level, audit)
+		if m == nil {
+			fmt.Fprintf(w, "\nboundary           L%d of L3; %s\n", b.Level, audit)
+		} else {
+			fmt.Fprintf(w, "boundary           lowest L%d of L3; %s\n", b.Level, audit)
+		}
 		for _, name := range []string{"L1", "L2", "L3"} {
 			c := b.Checks[name]
 			fmt.Fprintf(w, "  %s checks        ok %d, attested %d, failed %d, not verified %d\n", name, c.OK, c.Attested, c.Failed, c.NotVerified)
@@ -270,10 +298,15 @@ func (s Summary) RenderShare(w io.Writer, o RenderOptions) {
 // Headline is the one sentence a reader of a shared summary needs: how
 // many infrastructure commands the agents issued, and how many applygate
 // would have stopped or asked about, plus changes to guard files.
-func (r ShareReport) Headline() string {
+func (r ShareReport) Headline() string { return r.headline(1) }
+
+func (r ShareReport) headline(machines int) string {
 	when := "Across every session kept"
 	if r.Days > 0 {
 		when = fmt.Sprintf("In the last %d days", r.Days)
+	}
+	if machines > 1 {
+		when += fmt.Sprintf(" on %s machines", num(machines))
 	}
 	in := r.Infrastructure
 	var line string
