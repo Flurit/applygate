@@ -48,7 +48,7 @@ Each recorded call is rebuilt as the hook input its agent would have sent and pa
 
 ## A summary you can send
 
-`applygate scan --share` prints the counts of a scan and nothing else: sessions, calls, how many infrastructure commands would be blocked, asked about and allowed, the share of other shell commands asked about, and the boundary level with the number of checks in each state. It holds no command, path, repository, account or program name. The reasons for asks are put in a fixed set of kinds ("a program with no option list", "shell syntax beyond a plain command") instead of being quoted, because a reason can name a program or a file.
+`applygate scan --share` prints the counts of a scan and nothing else. Its second line is one sentence for a reader in a hurry ("In the last 7 days, agents issued 21 infrastructure commands: applygate would block 9 and ask about 0."), and the rest gives sessions, calls, how many infrastructure commands would be blocked, asked about and allowed, the share of other shell commands asked about, and the boundary level with the number of checks in each state. It holds no command, path, repository, account or program name. The reasons for asks are put in a fixed set of kinds ("a program with no option list", "shell syntax beyond a plain command") instead of being quoted, because a reason can name a program or a file.
 
 It is meant for telling someone outside your organization, such as the applygate maintainers, how often applygate would get in your way, without showing them your work. It is printed to your terminal; applygate sends it nowhere.
 
@@ -77,6 +77,41 @@ It is meant for telling someone outside your organization, such as the applygate
 - `schema` changes only when a field changes meaning or goes away; a new field keeps the number.
 - `credentials` is `null` unless `--boundary` asked the cloud; `boundary` is `null` when no boundary check ran.
 - `asks_by_reason` uses the same fixed kinds as the text, never a quoted reason.
+
+## A weekly digest
+
+A scheduled `scan --days 7 --share` posted to a team channel tells everyone what the agents did that week, in counts only. applygate itself posts nothing and sends nothing ([telemetry.md](telemetry.md)); the script below does the posting, with `jq` and `curl`.
+
+1. Create a Slack [incoming webhook](https://api.slack.com/messaging/webhooks) for the channel. Keep its address in a `curl` config file that only you can read, so it is not on a command line or in the script:
+
+   ```bash
+   mkdir -p ~/.config/applygate-digest
+   printf 'url = "%s"\n' 'https://hooks.slack.com/services/…' > ~/.config/applygate-digest/webhook.curl
+   chmod 600 ~/.config/applygate-digest/webhook.curl
+   ```
+
+2. Save this as `~/bin/applygate-digest` and make it executable (`chmod +x`). Use the full path of `applygate` (`command -v applygate`), because a scheduled job has a short `PATH`:
+
+   ```sh
+   #!/bin/sh
+   # Post a weekly, counts-only applygate scan summary to a Slack channel.
+   set -eu
+   /usr/local/bin/applygate scan --days 7 --share |
+     jq -Rs 'split("\n")[1] as $h | {text: ($h + "\n```\n" + . + "```")}' |
+     curl -fsS -K "$HOME/.config/applygate-digest/webhook.curl" -H 'Content-Type: application/json' --data @-
+   ```
+
+   The message starts with the one-sentence summary and holds the full counts below it.
+
+3. Schedule it. With `cron` (Linux, and macOS), every Monday at 09:00:
+
+   ```
+   0 9 * * 1 $HOME/bin/applygate-digest
+   ```
+
+   On macOS, a `launchd` agent with `StartCalendarInterval` (`Weekday` 1, `Hour` 9) does the same and runs at the next wake if the Mac was asleep.
+
+The scan reads only the sessions of the user it runs as, on that machine. Run it on each machine whose agents you want to count; to add several machines up, collect `scan --share --json` from each instead. The webhook address is a secret: anyone who has it can post to the channel, and an agent running as you can read the file, so use a webhook made for this channel only.
 
 ## What it reads
 

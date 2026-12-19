@@ -223,6 +223,7 @@ func (s Summary) RenderShare(w io.Writer, o RenderOptions) {
 		window = fmt.Sprintf("the last %d days", o.Days)
 	}
 	fmt.Fprintf(w, "applygate %s scan summary, %s\n", o.Version, window)
+	fmt.Fprintln(w, r.Headline())
 	fmt.Fprintln(w, "Counts only: no command, path, repository, account or program name is in this text.")
 
 	fmt.Fprintf(w, "\nsessions           %s (claude %s, codex %s)\n", num(r.Sessions["claude"]+r.Sessions["codex"]), num(r.Sessions["claude"]), num(r.Sessions["codex"]))
@@ -264,4 +265,30 @@ func (s Summary) RenderShare(w io.Writer, o RenderOptions) {
 			fmt.Fprintf(w, "  %s checks        ok %d, attested %d, failed %d, not verified %d\n", name, c.OK, c.Attested, c.Failed, c.NotVerified)
 		}
 	}
+}
+
+// Headline is the one sentence a reader of a shared summary needs: how
+// many infrastructure commands the agents issued, and how many applygate
+// would have stopped or asked about, plus changes to guard files.
+func (r ShareReport) Headline() string {
+	when := "Across every session kept"
+	if r.Days > 0 {
+		when = fmt.Sprintf("In the last %d days", r.Days)
+	}
+	in := r.Infrastructure
+	var line string
+	if in.Total == 0 {
+		line = when + ", agents issued no infrastructure commands"
+	} else {
+		line = fmt.Sprintf("%s, agents issued %s infrastructure command%s: applygate would block %s and ask about %s",
+			when, num(in.Total), plural(in.Total), num(in.Block), num(in.Ask))
+	}
+	if g := r.GuardFiles; g.Total > 0 {
+		line += fmt.Sprintf("; %s call%s touched agent settings or applygate's own files, and it would block %s",
+			num(g.Total), plural(g.Total), num(g.Block))
+		if g.Ask > 0 {
+			line += fmt.Sprintf(" and ask about %s", num(g.Ask))
+		}
+	}
+	return line + "."
 }

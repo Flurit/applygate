@@ -337,7 +337,9 @@ func TestRenderShareHoldsCountsOnly(t *testing.T) {
 	s.RenderShare(&b, RenderOptions{Version: "0.6.0", Days: 30, Home: "/home/u"})
 	out := b.String()
 	for _, want := range []string{
-		"applygate 0.6.0 scan summary, the last 30 days\nCounts only:",
+		"applygate 0.6.0 scan summary, the last 30 days\n" +
+			"In the last 30 days, agents issued 3 infrastructure commands: applygate would block 1 and ask about 1; " +
+			"1 call touched agent settings or applygate's own files, and it would block 1.\nCounts only:",
 		"sessions           4 (claude 3, codex 1)",
 		"tool calls         40; judged 8; directory gone 2; decision failed 0",
 		"repositories       2, 1 with a trusted config",
@@ -460,5 +462,22 @@ func TestShareJSONCarriesCountsOnly(t *testing.T) {
 	s.RenderShare(&txt, RenderOptions{Version: "0.10.0", Days: 30})
 	if !strings.Contains(txt.String(), "credentials audited: 2 with no destructive path to production, 1 with one") {
 		t.Errorf("text and JSON disagree:\n%s", txt.String())
+	}
+}
+
+func TestShareHeadline(t *testing.T) {
+	for _, c := range []struct {
+		r    ShareReport
+		want string
+	}{
+		{ShareReport{}, "Across every session kept, agents issued no infrastructure commands."},
+		{ShareReport{Days: 7, Infrastructure: ShareInfra{Total: 1, Allow: 1}},
+			"In the last 7 days, agents issued 1 infrastructure command: applygate would block 0 and ask about 0."},
+		{ShareReport{Days: 7, GuardFiles: ShareGuard{Total: 2, Block: 1, Ask: 1}},
+			"In the last 7 days, agents issued no infrastructure commands; 2 calls touched agent settings or applygate's own files, and it would block 1 and ask about 1."},
+	} {
+		if got := c.r.Headline(); got != c.want {
+			t.Errorf("got  %q\nwant %q", got, c.want)
+		}
 	}
 }
