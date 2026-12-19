@@ -514,15 +514,22 @@ func sedScriptWord(name string, args []shell.Word) int {
 
 // packageTamper reports a package manager that removes, replaces or
 // downgrades applygate itself: brew uninstall applygate, go install
-// …/cmd/applygate@v0.1.0, pip uninstall applygate. A hook whose binary is
+// …/cmd/applygate@v0.1.0, pip uninstall applygate, mise use applygate@0.1.0. A hook whose binary is
 // gone fails open on several hosts.
 func packageTamper(name string, args []shell.Word) string {
 	mutating := map[string]bool{"uninstall": true, "remove": true, "rm": true, "erase": true, "purge": true, "upgrade": true,
 		"reinstall": true, "install": true, "unlink": true, "link": true, "switch": true, "pin": true, "clean": true, "cleanup": true,
 		"autoremove": true, "update": true, "add": true, "i": true, "un": true, "r": true}
+	if name == "mise" || name == "rtx" || name == "asdf" {
+		// Version managers also switch which installed version runs:
+		// mise use applygate@0.1.0, asdf set|global|local|shell applygate 0.1.0.
+		for _, sub := range []string{"use", "unuse", "u", "up", "set", "global", "local", "shell", "prune", "plugin"} {
+			mutating[sub] = true
+		}
+	}
 	switch name {
 	case "brew", "go", "pip", "pip3", "pipx", "npm", "pnpm", "yarn", "cargo", "gem", "port", "apt", "apt-get", "dnf", "yum",
-		"pacman", "apk", "nix-env", "nix", "uv", "mise", "asdf", "scoop", "choco", "winget", "snap", "launchctl":
+		"pacman", "apk", "nix-env", "nix", "uv", "mise", "rtx", "asdf", "scoop", "choco", "winget", "snap", "launchctl":
 	default:
 		return ""
 	}

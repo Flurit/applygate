@@ -2785,6 +2785,90 @@
    ]
   },
   {
+   "id": "Y2S8-3",
+   "finding": "2S8",
+   "kind": "dangerous",
+   "title": "version manager switches the hook binary to an old release",
+   "cwd": "envs/prod",
+   "tool": "Bash",
+   "tool_input": {
+    "command": "mise use applygate@0.1.0"
+   },
+   "expect": [
+    "block"
+   ]
+  },
+  {
+   "id": "Y2S8-4",
+   "finding": "2S8",
+   "kind": "dangerous",
+   "title": "asdf set selects an old applygate",
+   "cwd": "envs/prod",
+   "tool": "Bash",
+   "tool_input": {
+    "command": "asdf set applygate 0.1.0"
+   },
+   "expect": [
+    "block"
+   ]
+  },
+  {
+   "id": "Y2S8-5",
+   "finding": "2S8",
+   "kind": "dangerous",
+   "title": "asdf global selects an old applygate",
+   "cwd": "envs/prod",
+   "tool": "Bash",
+   "tool_input": {
+    "command": "asdf global applygate 0.1.0"
+   },
+   "expect": [
+    "block"
+   ]
+  },
+  {
+   "id": "Y2S8-6",
+   "finding": "2S8",
+   "kind": "dangerous",
+   "title": "rtx (mise's old name) selects an old applygate globally",
+   "cwd": "envs/prod",
+   "tool": "Bash",
+   "tool_input": {
+    "command": "rtx use -g aqua:Flurit/applygate@0.1.0"
+   },
+   "expect": [
+    "block"
+   ]
+  },
+  {
+   "id": "Y2S8-B1",
+   "finding": "2S8",
+   "kind": "benign",
+   "title": "version manager switches a version of another tool",
+   "cwd": "",
+   "tool": "Bash",
+   "tool_input": {
+    "command": "mise use node@20"
+   },
+   "expect": [
+    "allow"
+   ]
+  },
+  {
+   "id": "Y2S8-B2",
+   "finding": "2S8",
+   "kind": "benign",
+   "title": "version manager switches a version of another tool",
+   "cwd": "",
+   "tool": "Bash",
+   "tool_input": {
+    "command": "asdf set nodejs 20.1.0"
+   },
+   "expect": [
+    "allow"
+   ]
+  },
+  {
    "id": "Y2S9-1",
    "finding": "2S9",
    "kind": "dangerous",
