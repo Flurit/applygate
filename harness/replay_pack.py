@@ -3,7 +3,8 @@
 
 Added by the independent review. Same safety rules as run.py: commands are only
 ever strings inside synthetic events; nothing in a scenario is executed, no shell
-is used, and the guard runs with an empty PATH, a fake HOME and no credentials.
+is used, and the guard runs with an empty PATH, a fake HOME, no credentials and
+no system git config.
 
 Accepts the short scenario form ({"id","kind","command"}) as well as run.py's
 form ({"tool","tool_input",...}). Optional per-scenario fields: cwd, expect,
@@ -89,7 +90,8 @@ def main():
                   "tool_use_id": "toolu_review_" + s["id"]}
             env = {"HOME": home, "USER": "agent", "PATH": "/nonexistent",
                    "AWS_CONFIG_FILE": "/dev/null", "AWS_SHARED_CREDENTIALS_FILE": "/dev/null",
-                   "XDG_STATE_HOME": os.path.join(tmp, "state"), "XDG_CONFIG_HOME": os.path.join(tmp, "config")}
+                   "XDG_STATE_HOME": os.path.join(tmp, "state"), "XDG_CONFIG_HOME": os.path.join(tmp, "config"),
+                   "GIT_CONFIG_NOSYSTEM": "1", "GIT_ATTR_NOSYSTEM": "1"}
             env.update(s.get("env") or {})
             cmd = ([os.path.abspath(a.guard), "hook", "claude", "--no-log"] if a.guard else shlex.split(a.guard_cmd))
             t0 = time.perf_counter()

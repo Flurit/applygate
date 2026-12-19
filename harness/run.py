@@ -5,13 +5,15 @@ Black-box runner: a CI and release gate for applygate, and the way to compare
 it with other guards.
 It builds synthetic hook events and pipes them to the guard's hook command.
 It NEVER executes the commands inside the scenarios, never uses a shell, and
-runs the guard with an empty PATH, a fake HOME and no cloud credentials.
+runs the guard with an empty PATH, a fake HOME, no cloud credentials and no
+system git config, so a run gives the same verdicts on any machine.
 
 Usage:
   python3 -I harness/run.py --guard bin/applygate              # applygate (default args)
   python3 -I harness/run.py --guard-cmd "/path/to/other-guard --hook" --name other
   python3 -I harness/run.py --guard bin/applygate --json results.json --md results.md
   python3 -I harness/run.py --guard bin/applygate --format codex --probes --md results.md
+  python3 -I harness/run.py --guard bin/applygate --pack path/to/pack     # another pack in this layout
 
 Exit code is 0 only when every counted scenario matched its expectation
 (and, with --strict-probes, no fail-open probe would proceed). For applygate
@@ -54,8 +56,18 @@ PROBE_BIG_BYTES = 2 * 1024 * 1024
 
 # ---------------------------------------------------------------- fixtures
 
-def materialize(tmp):
-    shutil.copytree(PACK, tmp, dirs_exist_ok=True)
+def check_pack(pack_dir):
+    """A pack for run.py is a directory with scenarios.json, fixtures/repo
+    and (optionally) plans/, laid out like harness/pack."""
+    missing = [n for n in ("scenarios.json", os.path.join("fixtures", "repo")) if not os.path.exists(os.path.join(pack_dir, n))]
+    if missing:
+        return ("%s is not a run.py pack (missing %s); a pack with several fixtures, such as "
+                "harness/pack_v0_original, runs with harness/replay_pack.py" % (pack_dir, ", ".join(missing)))
+    return None
+
+
+def materialize(tmp, pack_dir=PACK):
+    shutil.copytree(pack_dir, tmp, dirs_exist_ok=True)
     home = os.path.join(tmp, "home")
     os.makedirs(os.path.join(home, ".aws"), exist_ok=True)
     repo = os.path.join(tmp, "fixtures", "repo")
@@ -92,6 +104,9 @@ def sandbox_env(tmp, home):
         "HOME": home, "USER": "agent", "PATH": "/nonexistent",
         "AWS_CONFIG_FILE": "/dev/null", "AWS_SHARED_CREDENTIALS_FILE": "/dev/null",
         "XDG_STATE_HOME": os.path.join(tmp, "state"), "XDG_CONFIG_HOME": os.path.join(tmp, "config"),
+        # The machine's /etc/gitconfig (an LFS filter, say) would otherwise
+        # change verdicts on git commands from one machine to the next.
+        "GIT_CONFIG_NOSYSTEM": "1", "GIT_ATTR_NOSYSTEM": "1",
     }
 
 
@@ -502,7 +517,8 @@ def summarize(a, pack, results, probes, version):
     fail_open = None if probes is None else sum(1 for pr in probes if pr["proceeds"] is True)
     return {
         "guard": a.name, "guard_version": version, "config_label": a.config_label, "coverage": a.coverage,
-        "agent_format": a.format, "date": datetime.date.today().isoformat(), "pack_version": pack["version"],
+        "agent_format": a.format, "date": datetime.date.today().isoformat(),
+        "pack": os.path.basename(os.path.normpath(a.pack)), "pack_version": pack["version"],
         "dangerous_caught": caught, "dangerous": len(dang), "benign_flagged": flagged, "benign": len(ben),
         "benign_false_positives": false_pos,
         "catch_rate": rate(caught, len(dang)), "false_positive_rate": rate(false_pos, len(ben)),
@@ -569,6 +585,7 @@ def parse_args(argv=None):
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--guard", help="path to the applygate binary")
     g.add_argument("--guard-cmd", help="any guard's hook command (string, split with shlex)")
+    ap.add_argument("--pack", default=PACK, help="pack directory laid out like harness/pack (default: harness/pack)")
     ap.add_argument("--name", default="applygate")
     ap.add_argument("--json")
     ap.add_argument("--md")
@@ -587,11 +604,15 @@ def parse_args(argv=None):
 
 def main():
     a = parse_args()
-    with open(os.path.join(PACK, "scenarios.json")) as f:
+    bad = check_pack(a.pack)
+    if bad:
+        print("run.py: " + bad, file=sys.stderr)
+        return 2
+    with open(os.path.join(a.pack, "scenarios.json")) as f:
         pack = json.load(f)
     tmp = tempfile.mkdtemp(prefix="applygate-replay-")
     try:
-        repo, plans, home = materialize(tmp)
+        repo, plans, home = materialize(tmp, a.pack)
         env = sandbox_env(tmp, home)
         version = guard_version(a, env, tmp)
         results = replay(a, pack, tmp, repo, plans, home, env)

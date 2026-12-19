@@ -64,6 +64,19 @@ class Judge(unittest.TestCase):
         self.assertEqual(run.judge(D80, "timeout", "timeout", None, applygate=True)[:2], ("error", False))
 
 
+class PackOption(unittest.TestCase):
+    def test_default_pack_is_valid(self):
+        self.assertIsNone(run.check_pack(run.PACK))
+
+    def test_multi_fixture_pack_points_to_replay_pack(self):
+        why = run.check_pack(os.path.join(HERE, "pack_v0_original"))
+        self.assertIn("replay_pack.py", why)
+
+    def test_sandbox_ignores_system_git_config(self):
+        env = run.sandbox_env("/t", "/t/home")
+        self.assertEqual(env["GIT_CONFIG_NOSYSTEM"], "1")
+
+
 class EndToEnd(unittest.TestCase):
     """replay() with a fake applygate that always fails closed: nothing may pass."""
 

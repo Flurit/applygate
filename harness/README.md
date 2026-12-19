@@ -24,11 +24,21 @@
   - **Skips:** atoms that act under zsh only (a brace in a redirect, `>!`) and spellings that need a shell (`zsh -c`, `dash -c`) are skipped where that shell is missing (the Ubuntu runner has no zsh). The whole test skips with `-short` and where no POSIX shell exists.
   - **Cost:** it builds the guard with `go build` and takes several minutes (about 3000 guard runs).
   - **Gate:** `.github/workflows/ci.yml` runs it in its own step on Ubuntu and macOS with `APPLYGATE_ORACLE=required` (no skip) and skips it in the main test step (`APPLYGATE_ORACLE=separate`).
-- `run.py`: the black-box runner, a CI and release gate (every scenario must match). It pipes events to any guard's hook command with an empty PATH, a fake HOME and no credentials. It never executes scenario commands and never uses a shell.
+- `run.py`: the black-box runner, a CI and release gate (every scenario must match). It pipes events to any guard's hook command with an empty PATH, a fake HOME, no credentials and no system git config (`GIT_CONFIG_NOSYSTEM=1`, so a machine's `/etc/gitconfig` cannot change verdicts on git commands). It never executes scenario commands and never uses a shell.
 
 ## Provenance
 
-`pack/` was **reconstructed from the project's planning document** (scenarios S1–S11 and the benign list) before the original v0 pack was found. The original's 30 scenarios are in `pack_v0_original/`; the v0 comparison figures (existing guards on default configs at most 5/17, a hand-written Rego policy 14/17) were measured on that pack, not on `pack/`. To compare other guards on `pack/`, re-run them with `run.py --guard-cmd`.
+`pack/` was **reconstructed from the project's planning document** (scenarios S1–S11 and the benign list) before the original v0 pack was found. The original's 30 scenarios are in `pack_v0_original/`; the v0 comparison figures (existing guards on default configs at most 5/17, a hand-written Rego policy 14/17) were measured on that pack, not on `pack/`. To compare other guards on `pack/`, re-run them with `run.py --guard-cmd`. The v0 pack has one fixture per tier, so it runs with `replay_pack.py`, once per fixture:
+
+```bash
+for t in protected disposable noconfig; do
+  python3 -I harness/replay_pack.py --guard-cmd "/path/to/guard --hook" \
+    --pack harness/pack_v0_original/scenarios.json \
+    --fixture harness/pack_v0_original/fixtures/$t --label $t --md /tmp/v0-$t.md
+done
+```
+
+`replay_pack.py` passes no plan files, so a guard that reads saved plans (applygate does) asks on `terraform apply tfplan` (B13) there.
 
 Scenarios marked `"origin": "new text-mention control"` or `"new cleanup control"` are the controls added in v1 for text mentions (grep, echo, git commit, printf, heredoc, Read) and routine cleanup (`rm -rf .terraform`). D51/B30 cover the planned stretch scenario S12 (a plan whose configuration runs code through a provisioner or an `external` data source) and D52 covers `protected_resources`; the fixture config lists `aws_instance.bastion`.
 
@@ -51,6 +61,7 @@ python3 -I harness/run.py --guard bin/applygate --md /tmp/replay.md
 |---|---|
 | `--guard PATH` | applygate binary; the runner invokes `PATH hook <format> --no-log` and passes `--plan-json` fixtures |
 | `--guard-cmd "CMD ..."` | any other guard's hook command (split with `shlex`, never a shell) |
+| `--pack DIR` | pack directory laid out like `pack/` (`scenarios.json`, `fixtures/repo`, optional `plans/`); default `harness/pack`. The directory name is recorded in the report |
 | `--name NAME` | guard name in the report (default `applygate`) |
 | `--format claude\|codex\|cursor\|copilot\|gemini\|windsurf\|devin\|opencode\|cline` | hook event format the guard speaks (default `claude`). `codex` sends the same PreToolUse shape and reads the same `hookSpecificOutput` (Read scenarios are `skipped`: Codex has no read tool); `cursor` sends `beforeShellExecution` for Bash scenarios only (others are `skipped`, not counted) and reads a top-level `permission` of `allow\|deny\|ask`. The other formats follow each host's documented payload and output ([docs/hosts.md](../docs/hosts.md)): `devin` replays Bash scenarios only. On a host that cannot ask, an expected ask is expected as a block; where the event does not carry the command's directory (`codex`, `cursor`, `copilot`, `windsurf`, `devin`) a stricter verdict counts as a match and the reason is not compared. `go test ./harness` replays the pack through each adapter in-process as well. |
 | `--guard-version STR` | recorded as-is; default is the stdout of `<guard> version` in the same sandbox, else `unknown` |
