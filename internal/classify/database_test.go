@@ -1,11 +1,12 @@
 package classify
 
 import (
-	"github.com/Flurit/applygate/internal/shell"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Flurit/applygate/internal/shell"
 )
 
 // dbClass is the class of a command's database action, "" when it has none.

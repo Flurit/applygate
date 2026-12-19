@@ -27,7 +27,7 @@ func (a *analyzer) environmentWrapper(c *callCtx) (handled bool) {
 			// devbox.json, a flake's shell hook) is not read here, so any of
 			// the tier signals in it is unknown, not absent.
 			es := cmdSt.clone()
-			for _, k := range TierEnv {
+			for _, k := range append(TierEnv[:len(TierEnv):len(TierEnv)], DatabaseEnv...) {
 				if _, set := es.vars[k]; !set {
 					es.vars[k] = value{}
 					es.exported[k] = true
@@ -56,7 +56,7 @@ func (a *analyzer) environmentWrapper(c *callCtx) (handled bool) {
 			if secretsRunners[bn] {
 				// A secrets runner sets variables from a store the hook
 				// cannot read, any of the tier signals among them.
-				for _, k := range TierEnv {
+				for _, k := range append(TierEnv[:len(TierEnv):len(TierEnv)], DatabaseEnv...) {
 					if _, set := ws.vars[k]; !set {
 						ws.vars[k] = value{}
 						ws.exported[k] = true

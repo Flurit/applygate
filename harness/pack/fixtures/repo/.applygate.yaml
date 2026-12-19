@@ -13,6 +13,7 @@ environments:
       kube_contexts: ["eks-blue"]
       gcp_projects: ["acme-payments-9f2"]
       azure_subscriptions: ["Payments"]
+      databases: ["*.prod.internal", "localhost:5433"]
   - name: staging
     tier: standard
     match:

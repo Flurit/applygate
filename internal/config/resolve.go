@@ -57,6 +57,14 @@ type Signals struct {
 	// from (a terragrunt terraform.source or --source): their backend
 	// block, and so their environment, may be the one used.
 	SourceDirs []string
+	// Databases are the databases a database command reaches, as
+	// scheme://host:port/name (classify.NormalizeDatabase); DatabaseHints
+	// are values that name an environment (RAILS_ENV=production), matched
+	// against name hints only. DatabaseUnknown says why the database is
+	// not known.
+	Databases       []string
+	DatabaseHints   []string
+	DatabaseUnknown string
 }
 
 // BackendHintKeys are the backend settings whose values can name an
@@ -235,6 +243,13 @@ func (c *Config) Resolve(s Signals) Resolution {
 				}
 			}
 		}
+		for _, p := range m.Databases {
+			for _, d := range s.Databases {
+				if DatabaseMatch(p, d, c.Root) {
+					consider(e.Name, e.Tier, "database "+d)
+				}
+			}
+		}
 		for _, z := range m.AzureSubscriptions {
 			for _, v := range append([]string{s.AzureSubscription, s.AzureSubscriptionID}, s.ProviderSubscriptions...) {
 				if v != "" && globEq(strings.ToLower(z), strings.ToLower(v)) {
@@ -260,6 +275,9 @@ func (c *Config) Resolve(s Signals) Resolution {
 	}
 	if s.BackendUnknown != "" {
 		consider("unknown backend", Protected, s.BackendUnknown+", so the state it points at is unknown and judged as protected")
+	}
+	if s.DatabaseUnknown != "" {
+		consider("unknown database", Protected, s.DatabaseUnknown+", so the database it reaches is unknown and judged as protected")
 	}
 	if s.ProviderUnknown != "" {
 		consider("unknown provider target", Protected, s.ProviderUnknown+", so the account it changes is unknown and judged as protected")
@@ -300,6 +318,12 @@ func (c *Config) Resolve(s Signals) Resolution {
 		for _, v := range s.ProviderSubscriptions {
 			hints = append(hints, struct{ what, v string }{"provider Azure subscription", v})
 		}
+		for _, v := range s.Databases {
+			hints = append(hints, struct{ what, v string }{"database", v})
+		}
+		for _, v := range s.DatabaseHints {
+			hints = append(hints, struct{ what, v string }{"database setting", v})
+		}
 		for _, k := range BackendHintKeys {
 			// Values already in the backend URL were checked above.
 			if v := s.BackendValues[k]; v != "" && !strings.Contains(s.Backend, v) {
@@ -319,6 +343,14 @@ func (c *Config) Resolve(s Signals) Resolution {
 		// environment's.
 		r := c.Resolve(Signals{Dir: d})
 		consider(r.Env, r.Tier, "the state file it uses is in "+d+" ("+strings.Join(r.Matched, "; ")+")")
+	}
+	for _, d := range s.Databases {
+		// A database file (sqlite) brings the tier of its directory, as a
+		// state file does.
+		if f, ok := strings.CutPrefix(d, "sqlite:"); ok {
+			r := c.Resolve(Signals{Dir: filepath.Dir(f)})
+			consider(r.Env, r.Tier, "the database file it uses is in "+filepath.Dir(f)+" ("+strings.Join(r.Matched, "; ")+")")
+		}
 	}
 	for _, d := range s.SourceDirs {
 		if r := c.Resolve(Signals{Dir: d}); !r.Unknown {
@@ -535,4 +567,78 @@ func pathDir(d string) string {
 		return "/"
 	}
 	return p
+}
+
+// DatabaseMatch reports whether a databases: pattern matches a target
+// (scheme://host:port/name, or sqlite:/path). A pattern with a scheme is
+// matched against the whole target, with or without its port. One without
+// is matched against host, host:port, host/name and host:port/name, and,
+// for a sqlite file, against its path; a relative path is relative to the
+// config's directory. Host names compare without case.
+func DatabaseMatch(pattern, target, root string) bool {
+	if pattern == "" || target == "" {
+		return false
+	}
+	if p, ok := strings.CutPrefix(target, "sqlite:"); ok {
+		if pp, ok := strings.CutPrefix(pattern, "sqlite:"); ok {
+			pattern = pp
+		}
+		if strings.Contains(pattern, "://") {
+			return false
+		}
+		if !filepath.IsAbs(pattern) && !strings.HasPrefix(pattern, "**") && root != "" {
+			pattern = filepath.Join(root, pattern)
+		}
+		return globEq(pattern, p) || globEq(guard.CanonicalGlob(pattern), guard.Canonical(p))
+	}
+	scheme, rest, _ := strings.Cut(target, "://")
+	hostport, name, _ := strings.Cut(rest, "/")
+	host := hostport
+	if h, _, err := splitPort(hostport); err == nil {
+		host = h
+	}
+	lp := strings.ToLower(pattern)
+	if strings.Contains(lp, "://") {
+		ps, prest, _ := strings.Cut(lp, "://")
+		if alias, ok := schemeNames[ps]; ok {
+			ps = alias
+		}
+		lp = ps + "://" + prest
+		cands := []string{target, scheme + "://" + host}
+		if name != "" {
+			cands = append(cands, scheme+"://"+host+"/"+name)
+		}
+		for _, c := range cands {
+			if globEq(lp, c) {
+				return true
+			}
+		}
+		return false
+	}
+	cands := []string{host, hostport}
+	if name != "" {
+		cands = append(cands, host+"/"+name, hostport+"/"+name)
+	}
+	for _, c := range cands {
+		if globEq(lp, c) {
+			return true
+		}
+	}
+	return false
+}
+
+// schemeNames are the spellings of a scheme a pattern may use.
+var schemeNames = map[string]string{"postgresql": "postgres", "mariadb": "mysql", "rediss": "redis", "mssql": "sqlserver"}
+
+func splitPort(hp string) (string, string, error) {
+	if strings.HasPrefix(hp, "[") {
+		if i := strings.Index(hp, "]"); i > 0 {
+			return hp[1:i], strings.TrimPrefix(hp[i+1:], ":"), nil
+		}
+	}
+	h, p, ok := strings.Cut(hp, ":")
+	if !ok {
+		return hp, "", nil
+	}
+	return h, p, nil
 }

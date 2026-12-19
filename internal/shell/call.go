@@ -564,6 +564,13 @@ var TierEnv = []string{"TF_WORKSPACE", "TF_CLI_ARGS", "AWS_PROFILE", "AWS_DEFAUL
 	"CLOUDSDK_ACTIVE_CONFIG_NAME", "AZURE_CONFIG_DIR", "AZURE_SUBSCRIPTION_ID", "ARM_SUBSCRIPTION_ID", "GOOGLE_PROJECT",
 	"GOOGLE_CLOUD_PROJECT", "TG_WORKING_DIR", "TERRAGRUNT_WORKING_DIR"}
 
+// DatabaseEnv are the environment variables that select the database a
+// tool reaches. A runner that sets variables the hook cannot read (a
+// secrets runner, direnv, mise) makes them unknown.
+var DatabaseEnv = []string{"DATABASE_URL", "DIRECT_URL", "PGHOST", "PGPORT", "PGDATABASE", "PGSERVICE", "MYSQL_HOST",
+	"MYSQL_TCP_PORT", "SQLCMDSERVER", "SQLCMDDBNAME", "COCKROACH_URL", "FLYWAY_URL", "LIQUIBASE_COMMAND_URL", "RAILS_ENV",
+	"RACK_ENV", "DJANGO_SETTINGS_MODULE", "NODE_ENV"}
+
 // presentWord marks a word that is there but resolves to nothing, so that
 // it is not taken for an absent one.
 func presentWord(w Word) Word {

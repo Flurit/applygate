@@ -183,7 +183,7 @@ Database clients, ORM and migration tools and hosted-database CLIs get a class f
 
 - **SQL is scanned, not parsed.** The scanner splits statements on `;`, skips comments and strings (MySQL `/*! … */` comments are read, since MySQL runs them), reads dollar-quoted bodies, and reads the bodies of `DO`, `CREATE FUNCTION`, `PREPARE` and `EXECUTE` blocks, strings included. A statement counts as its worst part.
 - **Files it reads:** `-f`, `--file`, `-init`, `source`, `\i`, `.read` and `prisma db execute --file`, up to 4 MiB each, following includes four deep.
-- **The tier is the directory's**, as for every other command. The database the command reaches does not change it yet.
+- **The tier is the most protected of the directory's and the database's.** The database comes from the command line, the tool's configuration, its variables and its `.env` files, matched against `databases:` and name hints (step 4).
 - **A package script or task named like a database reset** (`db:reset`, `reset-db`, `drop-database`, `truncate`) is an unknown wrapper, since package scripts are not read.
 
 ### Step 4: Each action gets a tier
@@ -242,6 +242,15 @@ The words `prod`, `production`, `prd` and `live` are hints of a protected target
 - helm's context is `--kube-context`, else `HELM_KUBECONTEXT`.
 - A `kubectl config use-context`, `gcloud config set project` or `az account set` earlier in the same command is the target of the later calls that name none.
 
+#### Databases
+
+A database client, ORM or migration tool is judged by the database it reaches as well as by its directory. [config.md](config.md) lists where the database is read from and how `databases:` patterns match.
+
+- The target is `scheme://host:port/name` with no credentials; a sqlite file is `sqlite:PATH`. Prisma's `url` and `directUrl`, and a Rails environment with several databases, give several targets, and each one counts.
+- A database with no host is `localhost`. It is matched like any other host.
+- A sqlite file brings the tier of its directory.
+- Name hints apply to each target and to `RAILS_ENV`, `RACK_ENV`, `DJANGO_SETTINGS_MODULE`, `NODE_ENV`, `--settings`, `--env` and `-e` values.
+
 #### Unknown signals are protected, not absent
 
 Each of these is unknown, and judged as protected:
@@ -251,7 +260,8 @@ Each of these is unknown, and judged as protected:
 - arguments that cannot be resolved to a terraform call that changes infrastructure or state;
 - a `-backend-config` that cannot be resolved before a later call in the directory;
 - a credential runner's unresolved profile;
-- the variables a secrets runner (`doppler`, `op`, `chamber`, `infisical`, `dotenvx`) sets.
+- the variables a secrets runner (`doppler`, `op`, `chamber`, `infisical`, `dotenvx`) sets;
+- the database of a database command, when a host, URL or variable it uses cannot be resolved, when a runner sets its variables, when a `.env` value refers to another variable, or when an earlier step writes a file that names it.
 
 Relative config paths in those variables are resolved against the command's directory.
 

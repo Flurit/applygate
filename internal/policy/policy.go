@@ -175,14 +175,16 @@ type ActionResult struct {
 	Backend   string         `json:"backend,omitempty"`
 	Profile   string         `json:"aws_profile,omitempty"`
 	// The cluster or cloud a kubectl, helm, gcloud or az command targets.
-	KubeContext       string              `json:"kube_context,omitempty"`
-	GCPProject        string              `json:"gcp_project,omitempty"`
-	AzureSubscription string              `json:"azure_subscription,omitempty"`
-	PlanFile          string              `json:"plan_file,omitempty"`
-	PlanSHA256        string              `json:"plan_sha256,omitempty"`
-	Findings          []preflight.Finding `json:"findings,omitempty"`
-	Verdict           Verdict             `json:"verdict"`
-	NextStep          string              `json:"next_step,omitempty"`
+	KubeContext       string `json:"kube_context,omitempty"`
+	GCPProject        string `json:"gcp_project,omitempty"`
+	AzureSubscription string `json:"azure_subscription,omitempty"`
+	// The databases a database command reaches (scheme://host:port/name).
+	Database   []string            `json:"database,omitempty"`
+	PlanFile   string              `json:"plan_file,omitempty"`
+	PlanSHA256 string              `json:"plan_sha256,omitempty"`
+	Findings   []preflight.Finding `json:"findings,omitempty"`
+	Verdict    Verdict             `json:"verdict"`
+	NextStep   string              `json:"next_step,omitempty"`
 }
 
 // Decision is the outcome for one event.
@@ -535,6 +537,13 @@ func evaluate(a classify.Action, ev Event, cfg *config.Config, deps Deps) Action
 		}
 	}
 	r.KubeContext, r.GCPProject, r.AzureSubscription = sig.KubeContext, sig.GCPProject, sig.AzureSubscription
+	if a.DB != nil {
+		// A database command is judged by the database it reaches too:
+		// its connection string, host or file, matched against
+		// databases: and name hints, the most protected tier winning.
+		sig.Databases, sig.DatabaseHints, sig.DatabaseUnknown = classify.ResolveDatabase(a.DB, env, a.Env)
+		r.Database = sig.Databases
+	}
 	if deps.Account != nil && (tf || a.Engine == "aws") && a.Class != classify.ReadOnly {
 		if acct, err := deps.Account(sig.AWSProfile); err == nil {
 			sig.AWSAccount = acct

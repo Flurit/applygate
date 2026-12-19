@@ -221,6 +221,10 @@ type Match struct {
 	KubeContexts       []string `yaml:"kube_contexts"`
 	GCPProjects        []string `yaml:"gcp_projects"`
 	AzureSubscriptions []string `yaml:"azure_subscriptions"` // names or ids
+	// The database a database client, ORM or migration tool reaches: a
+	// host, host:port, host/name, a connection string with * globs, or a
+	// sqlite file path (DatabaseMatch).
+	Databases []string `yaml:"databases"`
 }
 
 // PlanGate configures plan rules.

@@ -196,6 +196,19 @@ func hasDBFlag(args []shell.Word, names ...string) bool {
 // databaseActions classifies a database command. ok is false when name is
 // not one.
 func databaseActions(base Action, name string, args []shell.Word, inv shell.Invocation) (Action, bool) {
+	a, ok := databaseAction(base, name, args, inv)
+	if ok {
+		tool, rest, _ := dbProgram(name, args)
+		pos, _ := dbWords(rest)
+		if tool == "cockroach" && len(rest) > 0 {
+			rest = rest[1:]
+		}
+		a.DB = dbTarget(tool, rest, pos, inv)
+	}
+	return a, ok
+}
+
+func databaseAction(base Action, name string, args []shell.Word, inv shell.Invocation) (Action, bool) {
 	tool, rest, ok := dbProgram(name, args)
 	if !ok {
 		return Action{}, false

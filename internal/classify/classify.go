@@ -163,6 +163,9 @@ type Action struct {
 	// by. When an earlier step of the same command writes it, what is on
 	// disk now is not what runs (Invocations).
 	ReadsFile string `json:"-"`
+	// DB is what a database command says about the database it reaches
+	// (ResolveDatabase).
+	DB *DBTarget `json:"-"`
 }
 
 // Options configure classification.
@@ -291,6 +294,19 @@ func Invocations(res *shell.Result, opt Options) []Action {
 			// not what is on disk now.
 			if f := a.ReadsFile; f != "" && sqlRank(a.Class) < sqlRank(Dynamic) && (slices.Contains(written, writtenUnknown) || writtenAt(written, f)) {
 				a.Class, a.Why = Dynamic, a.Engine+" runs "+f+", which an earlier step of this command writes"
+			}
+			// A file the database target is read from (.env, the Prisma
+			// schema, database.yml) that an earlier step writes: the
+			// database is not the one the file names now.
+			if a.DB != nil {
+				for _, f := range a.DB.Files {
+					if slices.Contains(written, writtenUnknown) || writtenAt(written, f) {
+						d := *a.DB
+						d.Unknown = f + ", which names the database, is written by an earlier step of this command"
+						a.DB = &d
+						break
+					}
+				}
 			}
 			if isEngine(a.Engine) && a.Dir != "" {
 				a.InstalledEarlier, a.InitEarlier = installed[a.Dir], initial[a.Dir]

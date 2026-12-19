@@ -1,14 +1,14 @@
 # applygate
 
-**What can your coding agents reach in your cloud, and what have they already run?**
+**Stop coding agents from changing production without a person: infrastructure and databases, judged by where each command lands.**
 
 [![Release](https://img.shields.io/github/v/release/Flurit/applygate)](https://github.com/Flurit/applygate/releases)
 [![CI](https://github.com/Flurit/applygate/actions/workflows/ci.yml/badge.svg)](https://github.com/Flurit/applygate/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/Flurit/applygate)](LICENSE)
 
 - **Look first:** `applygate scan` reads the sessions Claude Code and Codex already recorded on your machine. It reports which cloud credentials an agent there can read, which infrastructure commands the agents issued, and what applygate would decide on each. It needs no hook and no config, runs nothing, and sends nothing ([a sample report](docs/sample-scan.md)).
-- **Then decide:** if agents issue infrastructure commands with credentials that can change production, applygate can check each command before it runs and answer **allow**, **ask** or **block**, with a reason the agent can act on. It covers Terraform, OpenTofu and Terragrunt, and the aws, gcloud, az, kubectl and helm CLIs. It also covers database clients (psql, mysql, sqlite3, mongosh, redis-cli and others) and ORM and migration tools (Prisma, Drizzle, Rails, Django, Alembic and others).
-- **Who it is for:** teams that let Claude Code, Codex or another coding agent work in infrastructure repositories.
+- **Then decide:** applygate checks each command before it runs and answers **allow**, **ask** or **block**, with a reason the agent can act on. The answer depends on what the command does and on where it lands: the directory, workspace, backend, cloud account, cluster or database it reaches. It covers Terraform, OpenTofu and Terragrunt, and the aws, gcloud, az, kubectl and helm CLIs. It also covers database clients (psql, mysql, sqlite3, mongosh, redis-cli and others) and ORM and migration tools (Prisma, Drizzle, Rails, Django, Alembic and others). So `prisma migrate reset` is blocked when `DATABASE_URL` points at production, even from a directory you marked disposable.
+- **Who it is for:** teams that let Claude Code, Codex or another coding agent work in repositories that can reach production infrastructure or databases.
 - **How:** it runs on your machine as the agent's pre-tool-call hook. Fixed rules decide, with no model involved by default, and nothing leaves your machine.
 - **No agents?** The same plan check runs in CI as a GitHub Action and comments on the pull request when a plan would destroy or replace a database. [See it on a demo pull request](https://github.com/Flurit/applygate-demo/pull/1), or [set it up](#beyond-agents).
 - **What it is not:** a sandbox. It catches mistakes and most injected instructions, but an agent that is set on getting around it and holds credentials that can write can still do damage. [What it does not protect against](#what-it-does-not-protect-against).
@@ -80,7 +80,7 @@ The plugin uses the `applygate` on your PATH, or downloads the release it pins a
 
 ## What it decides
 
-Every command is judged by the environment it targets. You map directories, workspaces, backends, AWS profiles, Kubernetes contexts, GCP projects and Azure subscriptions to a tier in `.applygate.yaml` ([config](docs/config.md)): **protected** for production, **standard** or **disposable**. Anything applygate cannot place counts as protected.
+Every command is judged by the environment it targets. You map directories, workspaces, backends, AWS profiles, Kubernetes contexts, GCP projects, Azure subscriptions and databases to a tier in `.applygate.yaml` ([config](docs/config.md)): **protected** for production, **standard** or **disposable**. Anything applygate cannot place counts as protected.
 
 | Command | Protected | Standard | Disposable |
 |---|---|---|---|
