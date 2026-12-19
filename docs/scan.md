@@ -141,6 +141,8 @@ The result has the same lines as `--share`, counted over every machine, and thes
 - **boundary levels**: how many machines are at L0, L1, L2 and L3, how many had checks that failed to run, and how many were not checked. The boundary line gives the lowest level among the machines checked: the team is as exposed as its most exposed machine;
 - **repositories** is a sum, so a repository used on two machines counts twice.
 
+The files hold no name of a machine, so `--merge` cannot tell that two of them are the same: a file given twice, or sent twice, counts twice. Check that each machine sent one file.
+
 The headline reads, for example: "In the last 30 days on 12 machines, agents issued 140 infrastructure commands: applygate would block 31 and ask about 9."
 
 `--merge` refuses files that cover different windows (a week added to a month says nothing), files of a schema it does not know, a file that is itself a merged result, and a file that holds more than one report (`cat a.json b.json > all.json`): give each machine's file as its own argument. Every file is checked before it is read: a negative or huge count, an agent name applygate does not know, or a boundary level that does not exist is refused; a version that is not a release number (`0.10.0`) or `dev` is shown as "unknown", and an ask reason that is not one of the fixed kinds counts as "another reason". So a file cannot put text of its own into the result.

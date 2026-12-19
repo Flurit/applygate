@@ -224,10 +224,10 @@ func (s Summary) RenderShare(w io.Writer, o RenderOptions) {
 // report is the sum of several machines (scan --merge).
 func (r ShareReport) writeText(w io.Writer, m *Merged) {
 	if m == nil {
-		fmt.Fprintf(w, "applygate %s scan summary, %s\n", r.Applygate, window(r.Days))
+		fmt.Fprintf(w, "applygate %s scan summary, %s\n", r.Applygate, Window(r.Days))
 		fmt.Fprintln(w, r.Headline())
 	} else {
-		fmt.Fprintf(w, "applygate scan summary of %s machine%s, %s\n", num(m.Machines), plural(m.Machines), window(r.Days))
+		fmt.Fprintf(w, "applygate scan summary of %s machine%s, %s\n", num(m.Machines), plural(m.Machines), Window(r.Days))
 		fmt.Fprintln(w, r.headline(m.Machines))
 	}
 	fmt.Fprintln(w, "Counts only: no command, path, repository, account or program name is in this text.")

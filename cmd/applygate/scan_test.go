@@ -338,10 +338,14 @@ func TestScanMergeAddsUpShareFiles(t *testing.T) {
 	if code := run([]string{"scan", "--share", "--json"}, nil, &out, &errb); code != 0 {
 		t.Fatalf("exit %d: %s", code, errb.String())
 	}
+	data := bytes.Clone(out.Bytes())
+	if !bytes.Contains(data, []byte(`"days": 30`)) {
+		t.Fatalf("no \"days\": 30 in:\n%s", data)
+	}
 	dir := t.TempDir()
 	a, b := filepath.Join(dir, "a.json"), filepath.Join(dir, "b.json")
 	for _, p := range []string{a, b} {
-		if err := os.WriteFile(p, out.Bytes(), 0o600); err != nil {
+		if err := os.WriteFile(p, data, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -362,6 +366,15 @@ func TestScanMergeAddsUpShareFiles(t *testing.T) {
 	out.Reset()
 	if code := run([]string{"scan", "--merge", "--json", a, b}, nil, &out, &errb); code != 0 || !strings.Contains(out.String(), `"machines": 2`) {
 		t.Errorf("--merge --json: exit %d: %s%s", code, out.String(), errb.String())
+	}
+	week := filepath.Join(dir, "week.json")
+	if err := os.WriteFile(week, bytes.Replace(data, []byte(`"days": 30`), []byte(`"days": 7`), 1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	errb.Reset()
+	if code := run([]string{"scan", "--merge", a, week}, nil, &out, &errb); code != 1 ||
+		!strings.Contains(errb.String(), week+" covers the last 7 days and "+a+" covers the last 30 days") {
+		t.Errorf("a different window: exit %d, want 1 and both file names: %s", code, errb.String())
 	}
 	for _, args := range [][]string{{"scan", "--merge"}, {"scan", "--merge", "--days", "7", a}, {"scan", "--merge", "--share", a}} {
 		if code := run(args, nil, &out, &errb); code != 2 {

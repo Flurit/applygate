@@ -344,6 +344,13 @@ func mergeShares(files []string, asJSON bool, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "applygate: %s: %v\n", name, err)
 			return 1
 		}
+		// The window is checked here as well as in Merge, so that the
+		// message names the files and not their positions.
+		if len(reports) > 0 && r.Days != reports[0].Days {
+			fmt.Fprintf(stderr, "applygate: %s covers %s and %s covers %s; run every scan with the same --days\n",
+				name, scan.Window(r.Days), files[0], scan.Window(reports[0].Days))
+			return 1
+		}
 		reports = append(reports, r)
 	}
 	m, err := scan.Merge(reports)

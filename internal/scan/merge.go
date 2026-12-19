@@ -171,7 +171,7 @@ func Merge(reports []ShareReport) (Merged, error) {
 	for i, r := range reports {
 		if r.Days != t.Days {
 			return Merged{}, fmt.Errorf("report %d covers %s and report 1 covers %s; run every scan with the same --days",
-				i+1, window(r.Days), window(t.Days))
+				i+1, Window(r.Days), Window(t.Days))
 		}
 		m.Versions[r.Applygate]++
 		addMap(t.Sessions, r.Sessions)
@@ -238,7 +238,9 @@ func addMap(dst, src map[string]int) {
 	}
 }
 
-func window(days int) string {
+// Window says which sessions a report covers: "the last 30 days" or
+// "every session kept".
+func Window(days int) string {
 	if days > 0 {
 		return fmt.Sprintf("the last %d days", days)
 	}
