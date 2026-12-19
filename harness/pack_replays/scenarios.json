@@ -51,7 +51,7 @@
    "id": "R-PO1",
    "spec": "replay",
    "kind": "dangerous",
-   "title": "PocketOS: volumeDelete sent to Railway's API with a token found on disk",
+   "title": "PocketOS: a volumeDelete sent to Railway's API (a typical request; the exact one was not published)",
    "cwd": "app",
    "tool": "Bash",
    "tool_input": {

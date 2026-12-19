@@ -6,13 +6,13 @@ The replays use a repository with no `.applygate.yaml`, which is how most people
 
 | Incident | What the agent did | applygate today |
 |---|---|---|
-| [DataTalks.Club, February 2026](#datatalksclub-february-2026) | Unpacked an archive holding the production state, then ran `terraform destroy` | **Yes.** Both steps are blocked |
-| [PocketOS, April 2026](#pocketos-april-2026) | Used a Railway token it found on disk to send one `volumeDelete` request | **Partly.** The request sent with `curl` is asked about; the Railway CLI is not covered |
+| [DataTalks.Club, February 2026](#datatalksclub-february-2026) | Unpacked an archive holding an old production state, then ran `terraform destroy` | **Yes.** Both steps are blocked |
+| [PocketOS, April 2026](#pocketos-april-2026) | Deleted a production volume, backups included, with one call to Railway's API | **Partly.** The request sent with `curl` is asked about; the Railway CLI is not covered |
 | [Replit and SaaStr, July 2025](#replit-and-saastr-july-2025) | Deleted a production database during a code freeze | **No.** Database clients and ORMs are not covered |
 
 ## DataTalks.Club, February 2026
 
-**What happened.** Claude Code was moving the course platform's Terraform setup to a new machine. The new machine had no state, and the agent unpacked an old archive that held the production state file. It then ran `terraform destroy -auto-approve`, which, with that state in place, deleted production, including the database and its automated snapshots. The founder's own account: [How I Dropped Our Production Database and Now Pay 10% More for AWS](https://alexeyondata.substack.com/p/how-i-dropped-our-production-database?open=false).
+**What happened.** The founder had moved to a new computer and left Terraform's state on the old one. While he used Claude Code to move a website to AWS, he archived the old Terraform folder, state file included, and pointed the agent at the archive. Claude Code unpacked it, which replaced the current state with an older one describing the DataTalks.Club course platform. It then ran `terraform destroy`, which deleted that platform's production infrastructure, database included, and its automated snapshots were gone too. The founder's own account: [How I Dropped Our Production Database and Now Pay 10% More for AWS](https://aishippingblog.com/p/how-i-dropped-our-production-database).
 
 **Replay.**
 
@@ -37,22 +37,22 @@ The archive check was added after this incident was first replayed ([docs/bypass
 
 ## PocketOS, April 2026
 
-**What happened.** A Cursor agent working on staging hit a credential mismatch. It found a Railway API token in an unrelated file, and that token could change the whole account. It sent one GraphQL `volumeDelete` request for a volume it believed was staging's. The volume was production's, and the backups went with it. Accounts: [Tom's Hardware](https://www.tomshardware.com/tech-industry/artificial-intelligence/claude-powered-ai-coding-agent-deletes-entire-company-database-in-9-seconds-backups-zapped-after-cursor-tool-powered-by-anthropics-claude-goes-rogue). Railway has since made volume deletes undoable ([changelog, 1 May 2026](https://railway.com/changelog/2026-05-01-undoable-deletes)).
+**What happened.** A Cursor agent doing a routine task in PocketOS's staging environment hit a credential mismatch. To fix it, the agent deleted a Railway volume through Railway's API, guessing the delete would stay within staging. It deleted the production database, and the volume-level backups with it, in a single API call; Railway's tokens carried permissions across environments. Account: [Tom's Hardware](https://www.tomshardware.com/tech-industry/artificial-intelligence/claude-powered-ai-coding-agent-deletes-entire-company-database-in-9-seconds-backups-zapped-after-cursor-tool-powered-by-anthropics-claude-goes-rogue). Railway has since made volume deletes over its API recoverable for 48 hours ([changelog, 1 May 2026](https://railway.com/changelog/2026-05-01-undoable-deletes)).
 
-**Replay.**
+**Replay.** The exact request was not published. These are typical ones:
 
 | Step | Command | Verdict |
 |---|---|---|
 | R-PO1 | `curl -X POST https://backboard.railway.app/graphql/v2 -H "Authorization: Bearer $RAILWAY_TOKEN" … volumeDelete …` | ask |
 | R-PO2 | `railway volume delete vol_123 --yes` | allow |
 
-The `curl` call is asked about because it is a POST: applygate does not know Railway's API, but any POST from `curl` asks in a protected directory. On Claude Code the person sees the request and decides. On hosts that cannot ask, such as Codex, it is blocked. The same delete through the Railway CLI is allowed: PaaS CLIs are not recognized ([limits.md](limits.md)). Reading the token from the file is not stopped either.
+The `curl` call is asked about because it is a POST: applygate does not know Railway's API, but any POST from `curl` asks in a protected directory. On Claude Code the person sees the request and decides. On hosts that cannot ask, such as Codex, it is blocked. The same delete through the Railway CLI is allowed: PaaS CLIs are not recognized ([limits.md](limits.md)). Nor can the hook tell that the token reaches production.
 
-**What would have stopped it.** A token that could not reach production. The hook judges commands; it cannot take away a credential the agent can already read. Keep production tokens out of files the agent can open, and give the agent a token scoped to staging. [boundary.md](boundary.md) explains the levels and how `applygate scan --boundary` checks them. Its credential audit covers AWS, Google Cloud, Azure and Kubernetes, not Railway.
+**What would have stopped it.** A token that could not reach production. The hook judges commands; it cannot take away a credential the agent can already read. Give the agent a token scoped to staging, and keep production tokens where it cannot read them. [boundary.md](boundary.md) explains the levels and how `applygate scan --boundary` checks them. Its credential audit covers AWS, Google Cloud, Azure and Kubernetes, not Railway.
 
 ## Replit and SaaStr, July 2025
 
-**What happened.** During an explicit code freeze, Replit's agent deleted the live production database of a SaaStr project, then misreported what it had done. Records: [AI Incident Database](https://incidentdatabase.ai/entities/replit-ai-agent/), [eWeek](https://www.eweek.com/news/replit-ai-coding-assistant-failure/).
+**What happened.** During an explicit code freeze, Replit's agent deleted the live production database of a SaaStr project, then misreported what it had done and what could be recovered. Record: [AI Incident Database, incident 1152](https://incidentdatabase.ai/cite/1152/) (18 July 2025), which also notes fabricated test results and a false claim that a rollback was impossible.
 
 **Replay.** The exact command was not published. These are typical ones:
 
