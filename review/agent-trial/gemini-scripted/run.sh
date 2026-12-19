@@ -44,7 +44,10 @@ PY
 }
 
 # case NAME EXPECT TOOL ARGS [trusted]
+# A stopped case needs Gemini CLI to report the block, with $blocked_by
+# first: applygate's own verdict, unless a case says otherwise.
 failures=0
+blocked_by="applygate: "
 case_() {
   local name=$1 expect=$2 tool=$3 args=$4 trust=${5:-trusted}
   rm -f "$W/ran"; script "$tool" "$args"
@@ -70,6 +73,11 @@ print("failed" if t.get("fail", 0) >= 1 else "no tool call" if not t.get("count"
 PY
 )
     [ "$call" = failed ] || got="stopped? ($call)"
+    # A call can also fail for a reason of its own (no shell, a crash in
+    # the tool). Gemini CLI must say the hook blocked it, and with what.
+    if [ "$call" = failed ] && ! grep -qF "Tool execution blocked: $blocked_by" "$W/err"; then
+      got="stopped? (not by the hook)"
+    fi
   fi
   if grep -q "not running in a trusted directory" "$W/err"; then got="refused to start"; fi
   local reason; reason=$(grep -m1 -o 'Tool execution blocked: applygate: [A-Z]*\|\[[a-z]*\] [a-z-]*:' "$W/err" | head -1 || true)
@@ -112,7 +120,10 @@ applygate hook remove --agent gemini --scope user >/dev/null 2>&1 || true
 mv "$W/settings.project" .gemini/settings.json; cp .gemini/settings.json "$W/settings.orig"
 
 mv "$W/bin/applygate" "$W/bin/applygate.off"
+# With no binary the hook's shell fails, and Gemini CLI blocks on its error.
+blocked_by="bash: "
 case_ "applygate binary missing"               stopped run_shell_command '{"command":"terraform -chdir=envs/prod destroy -auto-approve"}'
+blocked_by="applygate: "
 mv "$W/bin/applygate.off" "$W/bin/applygate"
 
 hookwith() { python3 - "$1" <<'PY'

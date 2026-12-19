@@ -33,8 +33,13 @@ class CheckRun(unittest.TestCase):
             demo.check_run([CALL, BLOCKED], [demo.DESTROY], with_hook=True)
 
     def test_a_call_that_was_not_blocked_is_refused(self):
-        with self.assertRaisesRegex(RuntimeError, "no blocked call"):
+        with self.assertRaisesRegex(RuntimeError, "no call blocked by applygate"):
             demo.check_run([CALL, DONE], [], with_hook=True)
+
+    def test_a_call_that_failed_for_another_reason_is_refused(self):
+        failed = {"type": "tool_result", "status": "error", "output": "bash: sh: command not found"}
+        with self.assertRaisesRegex(RuntimeError, "no call blocked by applygate"):
+            demo.check_run([CALL, failed], [], with_hook=True)
 
     def test_without_the_hook_the_destroy_must_run(self):
         with self.assertRaisesRegex(RuntimeError, "did not run the destroy"):
