@@ -186,6 +186,7 @@ applygate makes no network calls by default, and logs decisions locally with sec
 ## Docs
 
 - [Where it fits](docs/where-it-fits.md): next to pipelines, plan-only credentials, Sentinel and OPA, and who does not need it
+- [Audit controls](docs/compliance.md): what applygate gives as evidence for SOC 2 and ISO 27001 change and access controls, and what it does not
 - [Install](docs/install.md): installer, Homebrew, aqua and mise, Go, signature checks, the Claude Code plugin
 - [Configuration](docs/config.md) and [policy rules](docs/policy.md)
 - [Commands](docs/commands.md), [scan](docs/scan.md), [a sample scan report](docs/sample-scan.md)

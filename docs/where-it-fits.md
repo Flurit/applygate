@@ -96,3 +96,4 @@ At step 4 the hook has little left to protect in production. It still checks the
 - **Not a sandbox** and not a credential broker. It does not isolate the agent or issue credentials.
 - **Not a pipeline.** It runs nothing for you except `applygate apply`, which judges a plan and then calls Terraform from your own terminal.
 - **Not an AI reviewer.** Rules decide. An optional model judge can only make a verdict stricter ([judge.md](judge.md)).
+- **Not a compliance product.** [compliance.md](compliance.md) maps its outputs to SOC 2 and ISO 27001 controls, and says which of them are evidence and which are not.
