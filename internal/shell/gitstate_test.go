@@ -37,6 +37,18 @@ func TestGitSafeKey(t *testing.T) {
 		{"url.https://github.com/.insteadof", "gh:", false, true},
 		{"url./tmp/x.insteadof", "https://github.com/", false, false},
 		{"filter.lfs.clean", "git-lfs clean -- %f", false, true},
+		// git lfs install --skip-smudge writes --skip into smudge and process.
+		{"filter.lfs.smudge", "git-lfs smudge -- %f", false, true},
+		{"filter.lfs.smudge", "git-lfs smudge --skip -- %f", false, true},
+		{"filter.lfs.process", "git-lfs filter-process", false, true},
+		{"filter.lfs.process", "git-lfs filter-process --skip", false, true},
+		{"filter.lfs.required", "true", false, true},
+		// Each key takes only its own value, and nothing added to it.
+		{"filter.lfs.clean", "git-lfs filter-process", false, false},
+		{"filter.lfs.process", "git-lfs smudge --skip -- %f", false, false},
+		{"filter.lfs.clean", "git-lfs clean --skip -- %f", false, false},
+		{"filter.lfs.process", "git-lfs filter-process --skip; sh", false, false},
+		{"filter.lfs.smudge", "sh -c x", false, false},
 		{"filter.x.clean", "sh", false, false},
 		{"diff.x.textconv", "sh", false, false},
 		{"init.templatedir", "/tmp/t", false, false},

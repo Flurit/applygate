@@ -133,7 +133,7 @@ A git command is plain only when everything git reads on its own is known to run
 - **Config files.**
   - The files read are the system config (`/etc/gitconfig`, the Homebrew and Xcode copies), the global one (`~/.gitconfig`, `$XDG_CONFIG_HOME/git/config`, or `GIT_CONFIG_GLOBAL`), each repository's `config` and `config.worktree`, and every file they `include`.
   - Every key in them must be on a safe list (`user.*`, `color.*`, `core.autocrlf`, `remote.*.url` to a network URL, `branch.*`, `pull.rebase` and so on).
-  - The keys that name a program pass only with a known one: `core.editor` and `sequence.editor` an editor, `core.pager` and `pager.*` a pager, `gpg.program` gpg or `ssh-keygen`, `credential.helper` one of git's own helpers, GitHub CLI's or Git Credential Manager (checked for commands that reach a remote only), `filter.lfs.*` Git LFS.
+  - The keys that name a program pass only with a known one: `core.editor` and `sequence.editor` an editor, `core.pager` and `pager.*` a pager, `gpg.program` gpg or `ssh-keygen`, `credential.helper` one of git's own helpers, GitHub CLI's or Git Credential Manager (checked for commands that reach a remote only), `filter.lfs.*` the values `git lfs install` writes, with or without `--skip-smudge`.
   - An unknown key asks, so a key that runs a command cannot pass by being missing from a list.
 - **Environment.** Git variables in the agent's own environment that name a program or another git directory (`GIT_DIR`, `GIT_SSH_COMMAND`, `GIT_CONFIG_PARAMETERS`, …) are not plain.
 - **Remotes.**
