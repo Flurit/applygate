@@ -51,7 +51,7 @@ It is supported on macOS and Linux. Windows is not supported yet, because applyg
   ```
 
   `TG_TF_PATH` is held to the same rule, and so is the `aws` CLI that `preflight.live_identity` runs (`plan_gate.engines.aws`). `plan_gate.engines` in the user config is ignored under a managed install.
-- **Upgrading:** run `/usr/bin/sudo /path/to/verified/applygate install --managed` with the new release, verified as in [install.md](install.md), by its full path. It replaces the managed binary and keeps the system config and trust store.
+- **Upgrading:** run `/usr/bin/sudo /path/to/verified/applygate install --managed` with the new release, verified as in [install.md](install.md), by its full path. It replaces the managed binary and keeps the system config and trust store. An install made with `--exclusive` stays exclusive: a later `install --managed` without the flag keeps `allowManagedHooksOnly` and says so, so an upgrade cannot turn user and project hooks back on. To leave exclusive mode, run `uninstall --managed` without `--purge`, so the system config and trust store stay, then `install --managed` without `--exclusive`, again by the full path of a verified binary.
 
 ## Removing it
 

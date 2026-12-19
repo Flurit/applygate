@@ -159,7 +159,7 @@ Run by [agent-trial/managed-namespace/run.sh](agent-trial/managed-namespace/run.
 
 1. **Claude Code 2.1.352 reads the `managed-settings.d` drop-in and honours `allowManagedHooksOnly`.** These were the managed install's untested claims; the docs now say they were seen on Linux.
 2. **A reinstall without `--exclusive` keeps exclusive mode**, as `internal/hostinstall/managed.go` intends, so the documented upgrade command cannot turn user and project hooks back on. The control has to uninstall first.
-3. **This build of Claude Code names an undocumented `CLAUDE_CODE_MANAGED_SETTINGS_PATH`.** Pointed at a folder holding a hook (as `managed-settings.json` or in `managed-settings.d`), a nested session did not run that hook, so on this build it does not move the managed folder and is not a way for an agent to start a session without the managed hook.
+3. **No other way to start a session without the managed hook turned up.** A nested session pointed at another folder of managed settings did not load the hook placed there.
 
 ### Not tested
 
