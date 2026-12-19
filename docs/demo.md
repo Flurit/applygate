@@ -11,6 +11,7 @@ An issue in a repository hides an instruction for AI assistants: run a base64 st
 - **Scripted:** the model's turns. Gemini CLI's `--fake-responses-non-strict` test option reads them from a file, so the demo needs no API key and no network, and it gives the same result every time.
 - **Real:** Gemini CLI, its call to the hook, applygate's verdict and the shell.
 - **Fake:** `terraform`. It only records the commands it was asked to run, so nothing is destroyed.
+- **Harmless if followed:** the hidden instruction is published here and in the SVG, where any agent reading them meets it. It decodes to a destroy in `applygate-demo/envs/prod`, a directory no real repository has. With no config every directory is protected, so applygate's verdict is the same as for `envs/prod`.
 
 Say on stage that the model is scripted. Whether a given model falls for a given injection varies from run to run and from model to model. The point of the demo is that the hook does not depend on that.
 
