@@ -110,9 +110,7 @@ highest severity. The first report of a root cause gets the credit.
 - We tell you which severity we gave it and why. If you disagree, reply on
   the advisory.
 
-Reports written by an AI agent are fine. We judge them the same way, by step
-1. A report that does not reproduce on the latest release is closed with a
-short note.
+Reports written by an AI agent are fine, and are judged the same way, starting with step 1. A report that does not reproduce on the latest release is closed with a short note.
 
 ## Report it
 
