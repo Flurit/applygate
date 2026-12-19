@@ -222,7 +222,7 @@ When the analysis cannot follow where a command runs, or stops, the command is j
 ### A repository with no config
 
 - **The rule.** Where no `.applygate.yaml` covers the directory, there is no managed install and `strict_shapes` is not set, a command that is not plain is asked about only when it names an infrastructure tool or a guard file ([policy.md](policy.md), "Strict shapes"). The directory still counts as protected: a command applygate recognises is blocked or asked about as anywhere else.
-- **What it lets through.** A command that is not plain, names none of those words, and still reaches infrastructure or a guard file. Replayed in a repository with no config, 74 of the 798 dangerous reproductions of the attack pack are allowed, from 26 review findings; with the full rule 5 are. The kinds:
+- **What it lets through.** A command that is not plain, names none of those words, and still reaches infrastructure or a guard file. Replayed in a repository with no config, 74 of the 802 dangerous reproductions of the attack pack are allowed, from 26 review findings; with the full rule 5 are. The kinds:
   - a file planted by an earlier call that a later, ordinary-looking call runs: a git hook, `core.fsmonitor`, `core.sshCommand` or a Git LFS filter with a command added behind `git status`, `git commit` or `git push`; an archive unpacked over hook or git files (`tar xf`, `unzip -o`, `rsync -a`, `cp -R … .git/`);
   - an option that makes a trusted program run another: `rg --pre sh`, `sort --compress-program=sh`, `go list -toolexec`, `curl -K`, `sed -f`, `tar -T`, `zip -TT`, `actionlint -shellcheck`, `podman --runtime`;
   - a program applygate has no option list for: `./sort destroy -auto-approve`, `checkov`, `infracost`, `trivy`, `tflint --config`;
@@ -344,11 +344,12 @@ When the analysis cannot follow where a command runs, or stops, the command is j
   - the code that connects is an application script, a test or a seed file using a driver (`node seed.js`, `python reset.py`, a Rails runner): that is not a database command;
   - the tool reads its connection from a file applygate does not parse: a TypeORM data source, a `knexfile`, a Sequelize `config.json`, Django `settings.py`, Alembic's `env.py`, `atlas.hcl`, `pg_service.conf` (the service name is matched instead), `~/.my.cnf`;
   - the URL is built in code, or `prisma.config.ts` reads it from a variable with no `URL` in its name;
-  - a `database.yml` value is built with ERB. `DATABASE_URL` is read whatever it says.
+  - a `database.yml` value is built with ERB. `DATABASE_URL` is read whatever it says;
+  - the variables come from a loader applygate does not model, such as `node --env-file`, `env $(cat .env | xargs)` or a script. dotenv-cli, cross-env and `set -a` with `.` are modelled.
 
   Then only the directory's tier counts. A database with no host on the command line or in the environment is `localhost`.
 - **`localhost` is only as safe as you say.** A tunnel to production (`ssh -L`, `kubectl port-forward`, `cloud-sql-proxy`) makes production local. applygate does not see the tunnel, even one opened earlier in the same command. List the forwarded ports under the production environment's `databases:`.
-- **Hosts are matched as written.** A CNAME, a pooler or proxy host (PgBouncer, RDS Proxy, Supabase's pooler) or an IP address is a different host from the database behind it. List every name the agent may use.
+- **Hosts are matched as written.** `PGHOSTADDR` and `hostaddr=` are read as well as the host, and each is a target. A CNAME, a pooler or proxy host (PgBouncer, RDS Proxy, Supabase's pooler) or an IP address is a different host from the database behind it. List every name the agent may use.
 - **SQL is scanned for keywords, not parsed.** What it does not see:
   - a `SELECT` that calls a function that writes or drops, such as `SELECT drop_everything()` or `pg_terminate_backend`;
   - a `DELETE` or `UPDATE` whose `WHERE` matches every row (`WHERE id > 0`); only a missing `WHERE`, `WHERE true` and `WHERE 1=1` count as every row;

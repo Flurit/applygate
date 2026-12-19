@@ -95,7 +95,10 @@ func TestDatabaseTargets(t *testing.T) {
 		{"psql \"$URL\" -c 'select 1'", nil, "", "", "the database it connects to is not known when the command is checked"},
 		{"psql -h \"$H\" -c 'select 1'", nil, "", "", "-h is not known when the command is checked"},
 		{"PGHOST=$(cat h) psql -c 'select 1'", nil, "", "", "PGHOST is set to a value that cannot be resolved statically"},
-		{"doppler run -- psql -h db.prod -d app -p 5432 -c 'select 1'", nil, "postgres://db.prod:5432/app", "", ""},
+		// libpq connects to PGHOSTADDR even when -h names a host, and doppler
+		// may set it.
+		{"doppler run -- psql -h db.prod -d app -p 5432 -c 'select 1'", nil, "", "", "PGHOSTADDR is set to a value that cannot be resolved statically"},
+		{"PGHOSTADDR=10.0.0.5 psql -h db.prod -c 'select 1'", nil, "postgres://10.0.0.5:5432 postgres://db.prod:5432", "", ""},
 		{"dropdb -h db.prod app", nil, "postgres://db.prod:5432/app", "", ""},
 		{"mysql -h my.prod -P 3307 -uroot -psecret app -e 'select 1'", nil, "mysql://my.prod:3307/app", "", ""},
 		{"mysql -e 'select 1'", map[string]string{"MYSQL_HOST": "m.prod"}, "mysql://m.prod:3306", "", ""},
@@ -165,5 +168,25 @@ func TestDatabaseEnvIsUnknownUnderRunners(t *testing.T) {
 		if unknown == "" {
 			t.Errorf("%s: the database should be unknown", cmd)
 		}
+	}
+}
+
+func TestDotenvValuesThatLookLikeVariables(t *testing.T) {
+	for v, want := range map[string]bool{
+		"postgres://u:pa$$word@db/app":     false,
+		"postgres://u:${PW}@db/app":        false,
+		"postgres://u:p@${DB_HOST}/app":    true,
+		"postgres://u:p@db/${DB_NAME}":     true,
+		"${DATABASE_URL}":                  true,
+		"\x00postgres://u:p@$host/app":     false,
+		"postgres://u:p@db/app?x=`whoami`": true,
+	} {
+		if got := refersToVar(v); got != want {
+			t.Errorf("%q: %v, want %v", v, got, want)
+		}
+	}
+	got := parseDotenv("A='postgres://$x/app'\nB=\"postgres://$y/app\"\n")
+	if !strings.HasPrefix(got["A"], "\x00") || strings.HasPrefix(got["B"], "\x00") {
+		t.Errorf("quoting: %q", got)
 	}
 }

@@ -109,7 +109,7 @@ A repository config, trusted or not, and a managed install both bring the full r
 `databases` match the database a database client, ORM or migration tool reaches. applygate reads it from:
 
 - the command line: a connection string, or `-h`/`--host`, `-p`/`--port` and the database name of `psql`, `mysql`, `mongosh`, `redis-cli`, `sqlcmd` and the others; the file of `sqlite3`;
-- the variables the tool reads: `PGHOST`, `PGPORT`, `PGDATABASE` and `PGSERVICE` for the PostgreSQL tools, `MYSQL_HOST`, `DATABASE_URL`, `COCKROACH_URL`, `FLYWAY_URL`;
+- the variables the tool reads, also when `dotenv -e FILE --` (dotenv-cli), `cross-env KEY=VALUE` or `set -a; . FILE` set them: `PGHOST`, `PGHOSTADDR`, `PGPORT`, `PGDATABASE` and `PGSERVICE` for the PostgreSQL tools, `MYSQL_HOST`, `DATABASE_URL`, `COCKROACH_URL`, `FLYWAY_URL`;
 - the tool's own configuration: the Prisma schema's `url` and `directUrl` (`env("NAME")` or a literal) and `prisma.config.ts`, the variables `drizzle.config` reads, `config/database.yml` for the Rails environment in use, `alembic.ini`, `flyway.conf`, `liquibase.properties`, the Supabase project linked in `supabase/.temp/project-ref`;
 - the `.env` files the tool loads: Prisma, Drizzle, Django, Alembic and the Node ORMs read `.env`, Rails with `dotenv` its `.env` files. A variable already in the environment wins, as dotenv does not override.
 

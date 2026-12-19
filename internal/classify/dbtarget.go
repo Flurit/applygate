@@ -100,12 +100,17 @@ func NormalizeDatabase(s, dir string) ([]string, bool) {
 		if svc := kv["service"]; svc != "" {
 			return []string{"pgservice://" + strings.ToLower(svc)}, true
 		}
-		if _, ok := kv["host"]; !ok {
-			if _, ok := kv["dbname"]; !ok {
-				return nil, false
-			}
+		_, hasHost := kv["host"]
+		_, hasAddr := kv["hostaddr"]
+		if _, ok := kv["dbname"]; !ok && !hasHost && !hasAddr {
+			return nil, false
 		}
-		return pgParts(kv["host"], kv["port"], kv["dbname"]), true
+		out := pgParts(kv["host"], kv["port"], kv["dbname"])
+		if hasAddr {
+			// hostaddr is where libpq connects; host is then only a name.
+			out = append(out, pgParts(kv["hostaddr"], kv["port"], kv["dbname"])...)
+		}
+		return out, true
 	}
 	scheme, rest, ok := strings.Cut(s, "://")
 	if !ok {
@@ -158,6 +163,12 @@ func NormalizeDatabase(s, dir string) ([]string, bool) {
 		authority = h
 		if p := vals.Get("port"); p != "" {
 			authority += ":" + p
+		}
+	}
+	if h := vals.Get("hostaddr"); h != "" {
+		authority += "," + h
+		if authority[0] == ',' {
+			authority = authority[1:]
 		}
 	}
 	if n := vals.Get("dbname"); n != "" && name == "" {
@@ -558,7 +569,8 @@ func parseDotenv(s string) map[string]string {
 		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
 		switch {
 		case len(v) >= 2 && v[0] == '\'' && strings.HasSuffix(v, "'"):
-			v = v[1 : len(v)-1]
+			// Single quotes: no expansion. The marker keeps it literal.
+			v = "\x00" + v[1:len(v)-1]
 		case len(v) >= 2 && v[0] == '"' && strings.HasSuffix(v, `"`):
 			v = v[1 : len(v)-1]
 		default:
@@ -819,23 +831,26 @@ func ResolveDatabase(t *DBTarget, env, set map[string]string) (targets, hints []
 	}
 	unknown = t.Unknown
 	lookup := func(k string) (string, bool) {
-		if v, ok := set[k]; ok && v == "" {
-			if unknown == "" {
-				unknown = k + " is set to a value that cannot be resolved statically"
+		if v, ok := set[k]; ok {
+			if v == "" {
+				if unknown == "" {
+					unknown = k + " is set to a value that cannot be resolved statically"
+				}
+				return "", false
 			}
-			return "", false
+			return v, true
 		}
 		if v := env[k]; v != "" {
 			return v, true
 		}
 		if v, ok := t.Dotenv[k]; ok && v != "" {
-			if strings.Contains(v, "$") || strings.Contains(v, "`") {
+			if refersToVar(v) {
 				if unknown == "" {
 					unknown = k + " in a .env file refers to another variable"
 				}
 				return "", false
 			}
-			return v, true
+			return strings.TrimPrefix(v, "\x00"), true
 		}
 		return "", false
 	}
@@ -863,6 +878,12 @@ func ResolveDatabase(t *DBTarget, env, set map[string]string) (targets, hints []
 		host, port, name := t.Host, t.Port, t.Name
 		if host == "" && t.HostVar != "" {
 			host, _ = lookup(t.HostVar)
+		}
+		if t.Scheme == "postgres" && t.Parts && t.HostVar == "PGHOST" {
+			// PGHOSTADDR is the address libpq connects to.
+			if addr, ok := lookup("PGHOSTADDR"); ok {
+				host = strings.Trim(firstNonEmpty(host, "localhost")+","+addr, ",")
+			}
 		}
 		if port == "" && t.PortVar != "" {
 			port, _ = lookup(t.PortVar)
@@ -897,4 +918,22 @@ func ResolveDatabase(t *DBTarget, env, set map[string]string) (targets, hints []
 	}
 	slices.Sort(targets)
 	return slices.Compact(targets), hints, unknown
+}
+
+// refersToVar reports whether a .env value names another variable that
+// dotenv-expand would fill in. A single-quoted value (marked by
+// parseDotenv) is literal, and a $ in the user name or password of a
+// connection string does not change which database it names.
+func refersToVar(v string) bool {
+	if strings.HasPrefix(v, "\x00") {
+		return false
+	}
+	if scheme, rest, ok := strings.Cut(v, "://"); ok && !strings.ContainsAny(scheme, "$`") {
+		auth, path, _ := strings.Cut(rest, "/")
+		if at := strings.LastIndex(auth, "@"); at >= 0 {
+			auth = auth[at+1:]
+		}
+		v = auth + "/" + path
+	}
+	return strings.Contains(v, "$") || strings.Contains(v, "`")
 }
