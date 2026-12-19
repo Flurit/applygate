@@ -105,7 +105,7 @@ body=$(mktemp "$tmpdir/applygate-comment.XXXXXXXX") && errf=$(mktemp "$tmpdir/ap
     else
         printf '%s\n\n' '### applygate plan check: ❌ error'
         printf '%s\n\n' 'applygate was not installed or could not start, so this plan was not judged. The check fails closed; the job log says why.'
-        printf '%s\n' '<sub>applygate · this comment is updated on each run</sub>'
+        printf '%s\n' '<sub><a href="https://github.com/Flurit/applygate/blob/main/docs/pr-comment.md">applygate</a> · this comment is updated on each run</sub>'
     fi
 } > "$body"
 
