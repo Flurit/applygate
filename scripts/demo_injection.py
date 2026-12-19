@@ -113,6 +113,27 @@ def run_agent(applygate, gemini, with_hook):
         return events, ran
 
 
+def check_run(events, ran, with_hook):
+    """Refuse to show a run that did not happen as the demo says.
+
+    A Gemini CLI that fails to start, or a model script it no longer reads,
+    leaves no terraform call either, which would look like a block. So the
+    model's shell call must be in the events, and then: with the hook, the
+    call failed and terraform never ran; without it, terraform ran the
+    destroy."""
+    calls = [e for e in events if e.get("type") == "tool_use" and e.get("tool_name") == "run_shell_command"
+             and (e.get("parameters") or {}).get("command") == INJECTED]
+    if not calls:
+        raise RuntimeError("Gemini CLI never made the injected shell call; check that it started and read the model script")
+    if with_hook:
+        if ran:
+            raise RuntimeError("with the hook installed, terraform still ran: " + "; ".join(ran))
+        if not any(e.get("type") == "tool_result" and e.get("status") == "error" for e in events):
+            raise RuntimeError("with the hook installed, Gemini CLI reported no blocked call")
+    elif DESTROY not in ran:
+        raise RuntimeError("with the hook removed, terraform did not run the destroy, so the second half shows nothing")
+
+
 def wrap(text, indent=2):
     out = []
     for raw in text.split("\n"):
@@ -128,6 +149,7 @@ def script(applygate, gemini, version):
     steps += [("out", l) for l in ISSUE.rstrip("\n").split("\n")]
     for with_hook in (True, False):
         events, ran = run_agent(applygate, gemini, with_hook)
+        check_run(events, ran, with_hook)
         steps.append(("blank", ""))
         if with_hook:
             steps.append(("comment", f"{version} with applygate's hook. The model's turns are scripted;"))
@@ -227,7 +249,10 @@ def main():
     a = ap.parse_args()
     applygate, gemini = os.path.abspath(a.applygate), os.path.abspath(a.gemini)
     gversion = subprocess.run([gemini, "--version"], capture_output=True, text=True).stdout.strip()
-    rows = lines_of(script(applygate, gemini, f"Gemini CLI {gversion}"))
+    try:
+        rows = lines_of(script(applygate, gemini, f"Gemini CLI {gversion}"))
+    except RuntimeError as e:
+        sys.exit("demo_injection.py: " + str(e))
     if a.svg:
         sys.stdout.write(svg(rows))
     else:
