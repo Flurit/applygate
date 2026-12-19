@@ -58,8 +58,14 @@ var (
 func ReadShare(r io.Reader) (ShareReport, error) {
 	var rep ShareReport
 	var raw json.RawMessage
-	if err := json.NewDecoder(io.LimitReader(r, 1<<20)).Decode(&raw); err != nil {
+	dec := json.NewDecoder(io.LimitReader(r, 1<<20))
+	if err := dec.Decode(&raw); err != nil {
 		return rep, fmt.Errorf("not a scan --share --json report: %v", err)
+	}
+	// One file is one machine. Reports joined into one file (cat a.json
+	// b.json) would otherwise count as the first machine alone.
+	if err := dec.Decode(&json.RawMessage{}); err != io.EOF {
+		return rep, errors.New("holds more than one report, or text after it; give each machine's file as its own argument")
 	}
 	var probe struct {
 		Machines *int `json:"machines"`

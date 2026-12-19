@@ -143,7 +143,7 @@ The result has the same lines as `--share`, counted over every machine, and thes
 
 The headline reads, for example: "In the last 30 days on 12 machines, agents issued 140 infrastructure commands: applygate would block 31 and ask about 9."
 
-`--merge` refuses files that cover different windows (a week added to a month says nothing), files of a schema it does not know, and a file that is itself a merged result. Every file is checked before it is read: a negative or huge count, an agent name that is not a plain word, or a boundary level that does not exist is refused, and an ask reason that is not one of the fixed kinds counts as "another reason". So a file cannot put text of its own into the result.
+`--merge` refuses files that cover different windows (a week added to a month says nothing), files of a schema it does not know, a file that is itself a merged result, and a file that holds more than one report (`cat a.json b.json > all.json`): give each machine's file as its own argument. Every file is checked before it is read: a negative or huge count, an agent name that is not a plain word, or a boundary level that does not exist is refused, and an ask reason that is not one of the fixed kinds counts as "another reason". So a file cannot put text of its own into the result.
 
 **What the person who collects them sees.** The result holds only totals, but each file holds one machine's counts. Whoever collects the files can open each one. If the totals are meant to say how the team works, not how one person does, collect the files without names (an anonymous form, or a folder where people drop files), and say so when you ask.
 

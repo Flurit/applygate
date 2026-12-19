@@ -75,16 +75,18 @@ func TestReadShareChecksWhatOthersSend(t *testing.T) {
 		t.Fatalf("a report scan wrote is refused: %v", err)
 	}
 	for name, s := range map[string]string{
-		"schema":    `{"schema": 2}`,
-		"negative":  `{"schema": 1, "tool_calls": -1}`,
-		"huge":      `{"schema": 1, "infrastructure": {"block": 9999999999999999}}`,
-		"agent":     `{"schema": 1, "sessions": {"<b>x</b>": 1}}`,
-		"level":     `{"schema": 1, "boundary": {"checked": true, "level": 7}}`,
-		"check":     `{"schema": 1, "boundary": {"checked": true, "checks": {"L9": {}}}}`,
-		"merged":    `{"schema": 1, "machines": 3}`,
-		"not json":  `schema: 1`,
-		"days":      `{"schema": 1, "days": -3}`,
-		"map count": `{"schema": 1, "other_shell": {"asks_by_reason": {"another reason": -2}}}`,
+		"schema":      `{"schema": 2}`,
+		"negative":    `{"schema": 1, "tool_calls": -1}`,
+		"huge":        `{"schema": 1, "infrastructure": {"block": 9999999999999999}}`,
+		"agent":       `{"schema": 1, "sessions": {"<b>x</b>": 1}}`,
+		"level":       `{"schema": 1, "boundary": {"checked": true, "level": 7}}`,
+		"check":       `{"schema": 1, "boundary": {"checked": true, "checks": {"L9": {}}}}`,
+		"merged":      `{"schema": 1, "machines": 3}`,
+		"not json":    `schema: 1`,
+		"days":        `{"schema": 1, "days": -3}`,
+		"map count":   `{"schema": 1, "other_shell": {"asks_by_reason": {"another reason": -2}}}`,
+		"two reports": string(good) + string(good),
+		"trailing":    string(good) + "x",
 	} {
 		if _, err := readShareString(t, s); err == nil {
 			t.Errorf("%s: %s was accepted", name, s)
