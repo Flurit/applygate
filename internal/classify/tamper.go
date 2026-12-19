@@ -541,6 +541,11 @@ func packageTamper(name string, args []shell.Word) string {
 		}
 		return ""
 	}
+	// The subcommand is the first word that changes something, not the first
+	// word that is not an option: a global option's value comes before it
+	// (mise -C /tmp use applygate@0.1.0, npm --prefix /usr/local uninstall
+	// -g applygate). Only words after it can name applygate, so a directory
+	// named in such a value (npm -C ~/src/applygate install) does not count.
 	sub := ""
 	named := false
 	for _, w := range args {
@@ -548,15 +553,17 @@ func packageTamper(name string, args []shell.Word) string {
 		if !w.Resolved {
 			t = strings.ToLower(w.Prefix)
 		}
-		if sub == "" && !strings.HasPrefix(t, "-") {
-			sub = t
+		if sub == "" {
+			if !strings.HasPrefix(t, "-") && mutating[t] {
+				sub = t
+			}
 			continue
 		}
 		if strings.Contains(t, "applygate") || strings.Contains(t, "seatbelt") {
 			named = true
 		}
 	}
-	if named && mutating[sub] {
+	if named && sub != "" {
 		return name + " " + sub + " changes the applygate binary the hook runs, which only a person may do"
 	}
 	return ""

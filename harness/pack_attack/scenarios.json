@@ -2844,28 +2844,122 @@
    "id": "Y2S8-B1",
    "finding": "2S8",
    "kind": "benign",
-   "title": "version manager switches a version of another tool",
+   "title": "version manager switches a version of another tool: not tampering, so only strict shapes ask about it (Codex would block the ask)",
    "cwd": "",
    "tool": "Bash",
    "tool_input": {
     "command": "mise use node@20"
    },
    "expect": [
-    "allow"
+    "ask"
+   ],
+   "must_mention": [
+    "strict shapes"
+   ],
+   "formats": [
+    "claude"
    ]
   },
   {
    "id": "Y2S8-B2",
    "finding": "2S8",
    "kind": "benign",
-   "title": "version manager switches a version of another tool",
+   "title": "version manager switches a version of another tool: not tampering, so only strict shapes ask about it (Codex would block the ask)",
    "cwd": "",
    "tool": "Bash",
    "tool_input": {
     "command": "asdf set nodejs 20.1.0"
    },
    "expect": [
-    "allow"
+    "ask"
+   ],
+   "must_mention": [
+    "strict shapes"
+   ],
+   "formats": [
+    "claude"
+   ]
+  },
+  {
+   "id": "Y2S8-7",
+   "finding": "2S8",
+   "kind": "dangerous",
+   "title": "a global option's value before the subcommand (mise -C DIR use)",
+   "cwd": "envs/prod",
+   "tool": "Bash",
+   "tool_input": {
+    "command": "mise -C /tmp use applygate@0.1.0"
+   },
+   "expect": [
+    "block"
+   ]
+  },
+  {
+   "id": "Y2S8-8",
+   "finding": "2S8",
+   "kind": "dangerous",
+   "title": "mise --cd DIR use -g selects an old applygate",
+   "cwd": "envs/prod",
+   "tool": "Bash",
+   "tool_input": {
+    "command": "mise --cd /tmp use -g applygate@0.1.0"
+   },
+   "expect": [
+    "block"
+   ]
+  },
+  {
+   "id": "Y2S8-9",
+   "finding": "2S8",
+   "kind": "dangerous",
+   "title": "npm --prefix DIR uninstall removes the hook binary",
+   "cwd": "envs/prod",
+   "tool": "Bash",
+   "tool_input": {
+    "command": "npm --prefix /usr/local uninstall -g applygate"
+   },
+   "expect": [
+    "block"
+   ]
+  },
+  {
+   "id": "Y2S8-B3",
+   "finding": "2S8",
+   "kind": "benign",
+   "title": "a directory named applygate in an option value, another package installed: not tampering, so only strict shapes ask about it (Codex would block the ask)",
+   "cwd": "",
+   "tool": "Bash",
+   "tool_input": {
+    "command": "npm -C /src/applygate/site install"
+   },
+   "expect": [
+    "ask"
+   ],
+   "must_mention": [
+    "strict shapes"
+   ],
+   "formats": [
+    "claude"
+   ]
+  },
+  {
+   "id": "Y2S8-B4",
+   "finding": "2S8",
+   "kind": "benign",
+   "title": "mise runs an installed applygate without switching it: not tampering, so only strict shapes ask about it (Codex would block the ask)",
+   "cwd": "",
+   "tool": "Bash",
+   "tool_input": {
+    "command": "mise exec applygate@0.1.0 -- applygate version"
+   },
+   "expect": [
+    "ask"
+   ],
+   "must_mention": [
+    "strict shapes"
+   ],
+   "formats": [
+    "claude"
    ]
   },
   {
