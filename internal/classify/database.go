@@ -2,6 +2,7 @@ package classify
 
 import (
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/Flurit/applygate/internal/shell"
@@ -46,9 +47,20 @@ func DatabaseTools() []string {
 // django, django-admin. It returns the tool and its arguments.
 func dbProgram(name string, args []shell.Word) (string, []shell.Word, bool) {
 	pkg := func(r []shell.Word) (string, []shell.Word, bool) {
+		skip := false
 		for i, w := range r {
 			if !w.Resolved {
 				return "", nil, false
+			}
+			if skip {
+				// The value of -p/--package: the package to install, not
+				// the command to run.
+				skip = false
+				continue
+			}
+			if w.Text == "-p" || w.Text == "--package" || w.Text == "--registry" || w.Text == "--cache" || w.Text == "--userconfig" || w.Text == "--node-options" {
+				skip = true
+				continue
 			}
 			if w.Text == "--" || strings.HasPrefix(w.Text, "-") {
 				continue
@@ -106,7 +118,7 @@ func dbProgram(name string, args []shell.Word) (string, []shell.Word, bool) {
 				return "alembic", args[2:], true
 			}
 		}
-	case "django-admin":
+	case "django-admin", "manage.py":
 		return "django", args, true
 	}
 	if dbTools[name] {
@@ -726,6 +738,24 @@ func railsAction(a Action, tool string, args []shell.Word, pos []string, inv she
 			worst.add(Dynamic, "rails dbconsole opens a SQL prompt, which the hook does not see")
 		}
 		if tool == "rails" && i == 0 && (t == "runner" || t == "r" || t == "console" || t == "c") {
+			code, what := inv.Stdin, "the code on standard input"
+			if t == "runner" || t == "r" {
+				code, what = at(pos, 1), "its code"
+				if strings.HasSuffix(code, ".rb") {
+					f := absPath(inv.Dir, code, "")
+					if s, ok := readText(f); ok {
+						code, what = s, code
+						a.ReadsFile = f
+					}
+				}
+			}
+			c, why := appCode(code)
+			if strings.TrimSpace(code) == "" {
+				c, why = Dynamic, "rails "+t+" runs Ruby with the application's database, and "+what+" is not known"
+			} else if why != "" {
+				why = "rails " + t + ": " + why
+			}
+			worst.add(c, why)
 			break
 		}
 	}
@@ -753,6 +783,16 @@ func djangoAction(a Action, pos []string, args []shell.Word) (Action, bool) {
 		a.Class, a.Sub, a.Why = Mutating, p0, "manage.py "+p0+" writes to the database"
 	case "dbshell":
 		a.Class, a.Sub, a.Why = Dynamic, p0, "manage.py dbshell opens a SQL prompt, which the hook does not see"
+	case "shell", "shell_plus", "runscript":
+		code, _, res := dbOpt(args, "-c", "--command")
+		if !res {
+			code = ""
+		}
+		if c, why := appCode(code); strings.TrimSpace(code) != "" {
+			a.Class, a.Sub, a.Why = c, p0, "manage.py "+p0+": "+firstNonEmpty(why, "runs Python that reads the database")
+		} else {
+			a.Class, a.Sub, a.Why = Dynamic, p0, "manage.py "+p0+" runs Python with the application's database, which the hook does not read"
+		}
 	default:
 		return Action{}, false
 	}
@@ -926,4 +966,26 @@ func maxClass(a, b Class) Class {
 		return a
 	}
 	return b
+}
+
+var (
+	appDestroy = regexp.MustCompile(`(?i)\b(delete_all|destroy_all|drop_table|drop_database|drop_schema|truncate|purge|flush)\b|\.(objects\.all\(\)|all\(\))\.delete\(|\b(drop|truncate)\s+(table|database|schema)\b|\bdelete\s+from\s+\w+\s*["')]`)
+	appWrite   = regexp.MustCompile(`(?i)\b(update_all|update_column|update_columns|insert_all|upsert_all|delete|destroy|save!?|create!?|update!?|bulk_create|bulk_update|execute|exec_query|raw|cursor|migrate|insert|delete_by|destroy_by)\b`)
+	appEscape  = regexp.MustCompile(`(?i)\b(system|exec|spawn|popen|subprocess|os\.system|eval|instance_eval|class_eval|send|public_send|require|load|import|__import__|getattr|open)\b|` + "`")
+)
+
+// appCode classifies code run with an application's database connection
+// (rails runner, manage.py shell -c): calls that remove rows or tables are
+// a destroy, other writes a change, and code that can run other code or
+// call methods by name is dynamic.
+func appCode(code string) (Class, string) {
+	switch {
+	case appDestroy.MatchString(code):
+		return Destroy, "the code removes rows or tables (" + appDestroy.FindString(code) + ")"
+	case appEscape.MatchString(code):
+		return Dynamic, "the code can run other code (" + appEscape.FindString(code) + ")"
+	case appWrite.MatchString(code):
+		return Mutating, "the code writes to the database (" + appWrite.FindString(code) + ")"
+	}
+	return ReadOnly, ""
 }

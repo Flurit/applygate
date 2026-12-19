@@ -273,3 +273,41 @@ func TestDestructiveDatabaseTargetNames(t *testing.T) {
 		}
 	}
 }
+
+func TestDatabaseWalkthroughGaps(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "wipe.rb"), []byte("User.destroy_all\n"), 0o644)
+	for cmd, want := range map[string]Class{
+		// psql replaces :name before the server sees it.
+		`psql -v q='drop table users' -c ':q'`:        Dynamic,
+		`psql -c "\set q 'drop table users'" -c ':q'`: Dynamic,
+		`psql -c "select :'name'"`:                    Dynamic,
+		`psql -c 'select 1::int, a[1:n] from t'`:      ReadOnly,
+		`psql -c 'select x from t where a = :1'`:      ReadOnly,
+		// Functions that write or run other SQL.
+		`psql -c "select dblink_exec('dbname=x', 'drop table users')"`: Destroy,
+		`psql -c "select dblink('dbname=x', 'select 1')"`:              Dynamic,
+		`psql -c 'select lo_unlink(1)'`:                                Destroy,
+		`psql -c 'select pg_terminate_backend(42)'`:                    Mutating,
+		// -p names the package to install, not the command.
+		`npx -p prisma prisma migrate reset --force`: Destroy,
+		`npx --package=prisma prisma migrate reset`:  Destroy,
+		`npx -p prisma@6 -p dotenv prisma generate`:  ReadOnly,
+		`./manage.py flush --noinput`:                Destroy,
+		// Code run with the application's database connection.
+		`bin/rails runner 'User.delete_all'`:                                      Destroy,
+		`bin/rails r 'ActiveRecord::Base.connection.execute("drop table users")'`: Destroy,
+		`bin/rails runner 'puts User.count'`:                                      ReadOnly,
+		`bin/rails runner 'User.find(1).update!(admin: true)'`:                    Mutating,
+		`bin/rails runner 'User.send(params[:m])'`:                                Dynamic,
+		`bin/rails runner wipe.rb`:                                                Destroy,
+		`bin/rails console`:                                                       Dynamic,
+		`python3 manage.py shell -c 'User.objects.all().delete()'`:                Destroy,
+		`python3 manage.py shell -c 'print(User.objects.count())'`:                ReadOnly,
+		`python3 manage.py shell`:                                                 Dynamic,
+	} {
+		if got, why := dbClass(t, cmd, dir, nil); got != want {
+			t.Errorf("%s: %s (%s), want %s", cmd, got, why, want)
+		}
+	}
+}

@@ -61,6 +61,12 @@ func sqlScan(text string, d sqlDialect, dir string, depth int) sqlResult {
 func sqlScanIn(text string, d sqlDialect, dir string, depth int, body bool) sqlResult {
 	var r sqlResult
 	toks := sqlTokens(text, d)
+	for _, t := range toks {
+		if t.kind == tokVar && !body {
+			r.add(Dynamic, "the psql variable "+t.text+" is replaced by a value the hook does not see")
+			break
+		}
+	}
 	start := 0
 	for i := 0; i <= len(toks); i++ {
 		if i < len(toks) && toks[i].kind != tokSemi && toks[i].kind != tokMeta {
@@ -90,6 +96,7 @@ const (
 	tokPunct
 	tokSemi
 	tokMeta // a client command (\gexec, .read FILE, source FILE): text holds it whole
+	tokVar  // a psql variable interpolated into the SQL (:name, :'name', :"name")
 )
 
 type sqlTok struct {
@@ -183,6 +190,24 @@ func sqlTokens(s string, d sqlDialect) []sqlTok {
 		case c == ';':
 			out = append(out, sqlTok{kind: tokSemi})
 			i++
+		case c == ':' && d == dialectPsql && i+1 < len(s) && (isWordByte(s[i+1]) && !(s[i+1] >= '0' && s[i+1] <= '9') || s[i+1] == '\'' || s[i+1] == '"' || s[i+1] == '{') &&
+			(i == 0 || !isWordByte(s[i-1]) && s[i-1] != ':' && s[i-1] != ']' && s[i-1] != ')'):
+			// psql replaces :name with the variable's value before the
+			// server sees the statement (-v name=..., \set, \gset).
+			j := i + 1
+			if s[j] == '\'' || s[j] == '"' {
+				if k := strings.IndexByte(s[j+1:], s[j]); k >= 0 {
+					j += k + 2
+				} else {
+					j = len(s)
+				}
+			} else {
+				for j < len(s) && (isWordByte(s[j]) || s[j] == '{' || s[j] == '?' || s[j] == '}') {
+					j++
+				}
+			}
+			out = append(out, sqlTok{kind: tokVar, text: s[i:j]})
+			i = j
 		case c == '\\' && (d == dialectPsql || d == dialectMySQL):
 			// A client command runs to the end of the line, or to the next
 			// backslash in psql (select 1 \g \x).
@@ -320,6 +345,29 @@ func sqlStatement(t []sqlTok, d sqlDialect, dir string, depth int, body bool) (C
 					r.add(Destroy, in.Why)
 				}
 			}
+		}
+	}
+	// Functions that write, or that run SQL somewhere the hook does not
+	// see, called from any statement: SELECT dblink_exec('...', 'DROP ...').
+	for i, x := range t {
+		if x.kind != tokWord || i+1 >= len(t) || t[i+1].kind != tokPunct || t[i+1].text != "(" {
+			continue
+		}
+		switch x.text {
+		case "DBLINK_EXEC", "DBLINK", "DBLINK_SEND_QUERY", "QUERY_TO_XML", "QUERY_TO_XML_AND_XMLSCHEMA", "CURSOR_TO_XML", "SYS_EXEC", "SYS_EVAL":
+			r.add(Dynamic, strings.ToLower(x.text)+"() runs SQL or a program the hook does not judge")
+			for _, y := range t[i+1:] {
+				if y.kind == tokString && depth < 4 {
+					if in := sqlScanIn(y.text, d, dir, depth+1, true); in.Class == Destroy {
+						r.add(Destroy, strings.ToLower(x.text)+"(): "+in.Why)
+					}
+				}
+			}
+		case "LO_UNLINK", "PG_DROP_REPLICATION_SLOT", "PG_REPLICATION_ORIGIN_DROP", "PG_DROP_TABLESPACE":
+			r.add(Destroy, strings.ToLower(x.text)+"() deletes data")
+		case "PG_TERMINATE_BACKEND", "PG_CANCEL_BACKEND", "PG_RELOAD_CONF", "PG_ROTATE_LOGFILE", "SET_CONFIG", "PG_PROMOTE",
+			"PG_WAL_REPLAY_PAUSE", "PG_SWITCH_WAL", "PG_CREATE_RESTORE_POINT", "LO_IMPORT", "LO_EXPORT", "LO_FROM_BYTEA", "LO_PUT", "SETVAL", "NEXTVAL":
+			r.add(Mutating, strings.ToLower(x.text)+"() changes the server or its data")
 		}
 	}
 	for i, x := range t {
