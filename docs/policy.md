@@ -35,7 +35,7 @@ The analyzer parses the command as bash and walks it in order.
 - wrappers listed under `wrappers:` in the config;
 - here-documents and here-strings, and pipes into a shell;
 - `sudo`, `env` (including `-C` and `-S`), `timeout`, `nice`, `nohup`, `xargs`, `watch`, `find -exec`, `ssh`, `docker run <terraform image>`;
-- Makefile recipes and readable shell scripts.
+- Makefile recipes, package scripts (`npm run`, `pnpm`, `yarn`, `bun run`, and the install scripts an install runs) and readable shell scripts.
 
 **Commands that programs run through their own options** are analyzed too: git aliases and `rebase -x`, `ssh -o ProxyCommand`, `flock -c`, `su -c`, `conda run`, `nix run`, `env -S`.
 
@@ -186,7 +186,7 @@ Database clients, ORM and migration tools and hosted-database CLIs get a class f
 - **SQL is scanned, not parsed.** The scanner splits statements on `;`, skips comments and strings (MySQL `/*! … */` comments are read, since MySQL runs them), reads dollar-quoted bodies, and reads the bodies of `DO`, `CREATE FUNCTION`, `PREPARE` and `EXECUTE` blocks, strings included. A statement counts as its worst part.
 - **Files it reads:** `-f`, `--file`, `-init`, `source`, `\i`, `.read` and `prisma db execute --file`, up to 4 MiB each, following includes four deep.
 - **The tier is the most protected of the directory's and the database's.** The database comes from the command line, the tool's configuration, its variables and its `.env` files, matched against `databases:` and name hints (step 4).
-- **A package script or task named like a database reset** (`db:reset`, `reset-db`, `drop-database`, `truncate`) is an unknown wrapper, since package scripts are not read.
+- **A package script is judged by what it runs** when its `package.json` can be read. One that cannot be read, or a task named like a database reset (`db:reset`, `reset-db`, `drop-database`, `truncate`), is an unknown wrapper.
 
 ### Step 4: Each action gets a tier
 

@@ -106,7 +106,7 @@ Every command is judged by the environment it targets. You map directories, work
 
 ### Why not a pattern matcher?
 
-applygate reads commands the way the shell does. It follows `cd`, variables, `bash -c`, `eval`, `sudo`, `xargs`, Makefiles, scripts and base64 payloads to find what actually runs, so `grep "terraform destroy"` is just a grep and a destroy hidden in base64 is still a destroy. In a protected environment it also asks about anything that is not a plain command, because only plain commands are fully understood.
+applygate reads commands the way the shell does. It follows `cd`, variables, `bash -c`, `eval`, `sudo`, `xargs`, Makefiles, package scripts, scripts and base64 payloads to find what actually runs, so `grep "terraform destroy"` is just a grep and a destroy hidden in base64 is still a destroy. In a protected environment it also asks about anything that is not a plain command, because only plain commands are fully understood.
 
 On 17 dangerous Terraform scenarios (our own set, so a demonstration, not a measure of coverage):
 

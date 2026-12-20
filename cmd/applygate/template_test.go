@@ -90,7 +90,7 @@ func TestInitForApp(t *testing.T) {
 	if err != nil || len(cfg.Deprecations) > 0 {
 		t.Fatalf("the app config does not load cleanly: %v %q", err, cfg.Deprecations)
 	}
-	os.WriteFile(filepath.Join(wd, "package.json"), []byte(`{"scripts":{"dev":"next dev"}}`), 0o644)
+	os.WriteFile(filepath.Join(wd, "package.json"), []byte(`{"scripts":{"dev":"next dev","db:push":"prisma db push","db:reset":"prisma migrate reset --force"}}`), 0o644)
 	cases := []struct {
 		command string
 		want    policy.Verdict
@@ -107,6 +107,11 @@ func TestInitForApp(t *testing.T) {
 		{"npx supabase db reset --linked", policy.Block, config.Protected},
 		{"redis-cli -h cache.example.com FLUSHALL", policy.Block, config.Protected},
 		{"DATABASE_URL=postgres://db.prod/app npx prisma db push", policy.Ask, config.Protected},
+		// Package scripts are judged by what they run.
+		{"DATABASE_URL=postgres://localhost:5432/app pnpm db:push", policy.Allow, config.Standard},
+		{"DATABASE_URL=postgres://localhost:5432/app npm run db:reset", policy.Ask, config.Standard},
+		{"DATABASE_URL=postgres://db.example.com/app pnpm db:push", policy.Ask, config.Protected},
+		{"DATABASE_URL=postgres://db.example.com/app npm run db:reset", policy.Block, config.Protected},
 	}
 	for _, c := range cases {
 		ev := policy.Event{Agent: "claude", Tool: "Bash", Kind: policy.KindShell, Cwd: wd, Command: c.command, DirKnown: true, CanAsk: true}

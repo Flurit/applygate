@@ -103,7 +103,7 @@ This page lists what applygate does not see, cover or guarantee, the harmless co
 - **"Followed" is decided per invocation.** A program counts as taken apart only when the invocation itself started others that the analysis follows: `make` with its recipes, a terraform image's command, `xargs`, `bash -c` with literal text, `pnpm exec terraform`. A program name that was once used as a followed wrapper is not followed by name elsewhere.
 - **A repository config's `wrappers` entry** cannot name a program the classifier reads the arguments of (plain, `g`-prefixed or versioned names). That filter is a name list. A review reported that a program missing from it (`busybox`, `bsdtar`, `rename`) declared as a wrapper lowered a block to an ask; this is not known to be fixed.
 - **`xargs -0`, `-d` and `-L`** split the input another way, so its text is unknown. **GNU `parallel`** quotes the arguments it appends, and the analysis appends them unquoted, so a command built that way can be analyzed in the wrong directory.
-- **Other task runners are not followed:** `task`, `just`, `mise run`, `npm --prefix … run` and `docker compose run`. They are programs with no shape.
+- **Other task runners are not followed:** `task`, `just`, `mise run` and `docker compose run`. They are programs with no shape.
 - **Wrappers that run a command somewhere else** (`mosh`, `vagrant ssh`, `kubectl exec`, `aws ssm send-command`, `az vm run-command`) are judged in the local directory.
 - **Renamed engine binaries** (`terraform_1.5.0`, `tofu1.6`, `tg`) are not recognized as Terraform, OpenTofu or Terragrunt. They are programs with no shape, so the destroy and apply rules do not apply to them.
 
@@ -112,6 +112,18 @@ This page lists what applygate does not see, cover or guarantee, the harmless co
 - **Variables** are expanded only when the Makefile defines them literally. `include` is followed for literal file names. A target-specific variable is not analyzed.
 - **What is read:** option clusters (`-sC dir`), abbreviations of long options (`--dir`, `--direc`), `MAKEFLAGS`, `--eval`, command-line variables, and `export` and `.EXPORT_ALL_VARIABLES` in a Makefile. `make -j` and `-l` take an optional number, so `make -j destroy` runs `destroy`.
 - **What cannot be analyzed:** `MAKEFILES`, and a Makefile that uses `define`, `ifeq` and the other conditionals, pattern rules, functions, `.DEFAULT_GOAL`, `$(eval)`, `$(call)` or `$(shell)`. Such a `make` runs in an unknown directory. It asks in protected tiers, and in a disposable directory too when the config has a protected environment anywhere under the root.
+
+### Package scripts
+
+`npm run NAME`, `pnpm NAME`, `yarn NAME` and `bun run NAME` run the script NAME of the nearest `package.json`. The analysis reads it and follows it as it follows a Makefile recipe, in the package's directory, with its `pre` and `post` scripts and the arguments after the name. `npm test`, `start`, `stop` and `restart` run the script of that name. An install (`npm install` or `ci`, `pnpm`, `yarn` and `bun` `install` and `add`, a bare `yarn`) runs the package's own `preinstall`, `install`, `postinstall`, `prepare` and `prepublish` scripts, so those are followed too, unless `--ignore-scripts` is given.
+
+- **The directory:** `-C`, `--dir`, `--prefix` and `--cwd` move it, and a `cd` earlier in the command does. The nearest `package.json` at or above it is read.
+- **Not followed:** a workspace selection (`npm -w`, `pnpm --filter`, `-r` and `-w`, `yarn workspace`, `bun --filter`), whose scripts are in other packages, and a `package.json` that cannot be read or has no such script. The runner is then judged by the script's name: a name like a reset or drop (`db:reset`, `reset-db`, `drop-database`, `truncate`) asks in a protected directory as an unknown wrapper, and any other name is a program with no shape.
+- **A `package.json` an earlier step of the same command writes** is not read as it is on disk; the call asks.
+- **An argument after the name that cannot be resolved** makes the call dynamic.
+- **`--env-file`** (bun, node) loads variables the hook does not read, so the tier and database variables are unknown inside the script.
+- **What is followed may not run:** pnpm runs `pre` and `post` scripts only with `enable-pre-post-scripts`, and an install whose packages are already in place may skip the package's scripts. Following them adds checks, never removes one.
+- **Dependencies' own install scripts are not read.** `npm install lodash` follows the repository's `postinstall`, not the scripts of the packages it downloads.
 
 ### Containers and remote shells
 
@@ -357,7 +369,7 @@ When the analysis cannot follow where a command runs, or stops, the command is j
   - triggers, rules and cascades the statement sets off;
   - SQL built inside a stored procedure from data, when the procedure already exists. `CALL` and `EXECUTE` are dynamic, so they ask in a protected or standard directory.
 - **Code that reaches a database through a driver** (a Python, Node or Go script, a Rails runner, a Prisma client script) is not a database command. It is judged like any other script.
-- **Package scripts are not read.** `npm run db:reset` is judged by its name: a name like a reset or drop asks in a protected directory as an unknown wrapper, and any other name runs as the script it is. A readable Makefile recipe is followed.
+- **Package scripts are followed** when the `package.json` can be read ([Package scripts](#package-scripts)): `pnpm db:push` is judged by the `drizzle-kit push` it runs, at the tier of the database it reaches. A script that cannot be read is judged by its name.
 - **Client start-up files are not read:** `~/.psqlrc`, `~/.my.cnf` `init-command`, `~/.sqliterc`, `~/.mongoshrc.js`. One that an agent plants runs with the next client call.
 - **Read-only clients ask in a protected directory.** A database client is not on the plain list, so strict shapes asks even about `psql -c 'select 1'` in a protected directory. A client can run code the analysis does not follow (a start-up file, a `\!` typed at its prompt), so the cross-directory rule also asks in a standard or disposable directory when the repository holds a protected environment: there even `prisma migrate reset` in a disposable directory asks rather than being allowed. In a repository with no config a read-only query is allowed, because a database client is not an infrastructure name there.
 - **Migrations ask with no config.** `prisma migrate dev` and `rails db:migrate` are database changes, which ask in a protected directory; with no config every directory is protected. Mark development directories standard or disposable.
