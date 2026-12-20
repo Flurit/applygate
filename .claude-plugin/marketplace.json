@@ -1,12 +1,12 @@
 {
   "name": "applygate",
   "owner": { "name": "Flurit" },
-  "description": "applygate: a deterministic pre-execution check for agent actions on Terraform and OpenTofu",
+  "description": "applygate: stops coding agents from changing production infrastructure and databases without a person",
   "plugins": [
     {
       "name": "applygate",
       "source": "./plugin/claude-code",
-      "description": "PreToolUse hook: allow / ask / block for Terraform, OpenTofu and cloud CLI actions"
+      "description": "PreToolUse hook: allow / ask / block for Terraform, OpenTofu, cloud CLI, Kubernetes and database actions, judged by where each command lands"
     }
   ]
 }

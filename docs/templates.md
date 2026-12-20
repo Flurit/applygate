@@ -5,7 +5,7 @@ A starter template, an example repository or a team's project skeleton can ship 
 - `.applygate.yaml`, the starter config, unless the repository already has one;
 - the template hook for Claude Code (`.claude/settings.json`), Codex (`.codex/hooks.json`) and Gemini CLI (`.gemini/settings.json`).
 
-It writes nothing outside the repository: no user config, no user-scope hook and no trust entry.
+It writes nothing outside the repository: no user config, no user-scope hook and no trust entry. For an application starter, run `applygate init --template --for app`: its config keeps builds, tests and dev servers quiet and protects any database on another machine ([config.md](config.md), "An application repository").
 
 ## Why a template needs its own hook
 
@@ -46,4 +46,4 @@ For a hook that never lets a call through unchecked, the person runs `applygate 
 
 ## Writing the config for a template
 
-Name the template's environments as the people who use it will lay them out: `envs/prod/**` and `envs/dev/**`, workspaces, the AWS profiles or the databases its README tells them to create. A directory no environment names is protected. Keep the config short: the person trusting it has to read it.
+For an application, start from `--for app` and add the production hosts the template's README tells people to use. For infrastructure, name the template's environments as the people who use it will lay them out: `envs/prod/**` and `envs/dev/**`, workspaces, the AWS profiles or the databases its README tells them to create. A directory no environment names is protected. Keep the config short: the person trusting it has to read it.

@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Flurit/applygate/internal/config"
 	"github.com/Flurit/applygate/internal/hostinstall"
+	"github.com/Flurit/applygate/internal/policy"
 )
 
 // init --template writes what a template repository commits and nothing on
@@ -67,5 +69,56 @@ func TestTemplateHookDefersToUserHook(t *testing.T) {
 	}
 	if got := hookOut(""); !strings.Contains(got, "deny") {
 		t.Fatalf("the user hook itself (no %s): %q, want a deny", hostinstall.TemplateEnv, got)
+	}
+}
+
+// init --for app writes a config under which everyday application work runs,
+// a database on another machine is protected, and a local one is not.
+func TestInitForApp(t *testing.T) {
+	wd, home := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Chdir(wd)
+	var out, errb bytes.Buffer
+	if rc := cmdInit([]string{"--template", "--for", "app"}, &out, &errb); rc != 0 {
+		t.Fatalf("init --template --for app rc %d: %s", rc, errb.String())
+	}
+	if rc := cmdInit([]string{"--for", "web"}, &out, &errb); rc != 2 {
+		t.Errorf("--for web: rc %d, want 2", rc)
+	}
+	cfg, err := config.Load("", wd)
+	if err != nil || len(cfg.Deprecations) > 0 {
+		t.Fatalf("the app config does not load cleanly: %v %q", err, cfg.Deprecations)
+	}
+	os.WriteFile(filepath.Join(wd, "package.json"), []byte(`{"scripts":{"dev":"next dev"}}`), 0o644)
+	cases := []struct {
+		command string
+		want    policy.Verdict
+		tier    config.Tier
+	}{
+		{"pnpm dev", policy.Allow, config.Standard},
+		{"npm test", policy.Allow, config.Standard},
+		{"DATABASE_URL=postgres://localhost:5432/app npx prisma db push", policy.Allow, config.Standard},
+		{"DATABASE_URL=postgres://localhost:5432/app npx prisma migrate reset --force", policy.Ask, config.Standard},
+		{"sqlite3 dev.db 'DROP TABLE users'", policy.Ask, config.Standard},
+		{"DATABASE_URL=postgres://db.example.com/app npx prisma db push", policy.Ask, config.Protected},
+		{"DATABASE_URL=postgres://[2001:db8::1]/app npx prisma db push", policy.Ask, config.Protected},
+		{"psql -h 10.0.0.5 -c 'DROP TABLE users'", policy.Block, config.Protected},
+		{"npx supabase db reset --linked", policy.Block, config.Protected},
+		{"redis-cli -h cache.example.com FLUSHALL", policy.Block, config.Protected},
+		{"DATABASE_URL=postgres://db.prod/app npx prisma db push", policy.Ask, config.Protected},
+	}
+	for _, c := range cases {
+		ev := policy.Event{Agent: "claude", Tool: "Bash", Kind: policy.KindShell, Cwd: wd, Command: c.command, DirKnown: true, CanAsk: true}
+		d := policy.Decide(ev, cfg, policy.Deps{Env: map[string]string{"HOME": home, "PATH": "/nonexistent"}})
+		tier := config.Tier("")
+		for _, a := range d.Actions {
+			if a.Verdict == d.Verdict {
+				tier = a.Tier
+			}
+		}
+		if d.Verdict != c.want || tier != c.tier {
+			t.Errorf("%s: %s at %s, want %s at %s", c.command, d.Verdict, tier, c.want, c.tier)
+		}
 	}
 }

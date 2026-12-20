@@ -64,7 +64,7 @@ Usage:
                                       propose a .applygate.yaml from the observe-mode log: environments
                                       from the directories and signals seen, asks and blocks to review
   applygate selftest [-v]              run the scenario pack against this binary
-  applygate init [--no-hooks] [--scope user|project] [--template]
+  applygate init [--no-hooks] [--scope user|project] [--template] [--for infra|app]
                                       write a starter .applygate.yaml, detect agents, install their hooks (user scope)
   /usr/bin/sudo /path/to/applygate install --managed [--exclusive]
                                       root-owned install the agent's user cannot change: binary, system
@@ -572,6 +572,34 @@ plan_gate:
 # protected_resources: ["aws_instance.bastion", "module.data.*"]
 `
 
+// appStarterConfig is the starter config for an application repository
+// (init --for app): the code is standard, so builds, tests and dev servers
+// run, and any database on another machine is protected.
+const appStarterConfig = `# applygate config for an application repository. https://github.com/Flurit/applygate/blob/main/docs/config.md
+# A repository config can only add protection. Observe mode, on_error: allow,
+# strict: false and other settings that loosen it belong in each person's
+# user config (applygate doctor prints its path).
+version: 1
+environments:
+  # A database on another machine is protected: a host name with a dot
+  # (db.example.com, an RDS, Neon or Atlas endpoint), an IP address, or a
+  # hosted database. localhost, a Unix socket, a sqlite file and a Docker
+  # Compose service name such as "db" are not: add your production hosts
+  # here if they do not fit, and the local ports you tunnel to production
+  # (localhost:5433).
+  - name: remote-databases
+    tier: protected
+    match:
+      databases: ["*://*.*", "\\[*", "supabase://*", "neon://*", "planetscale://*", "turso://*", "pgservice://*"]
+  # The rest of the repository: code, tests and local databases. Destroying
+  # data asks; other changes run. A path or name with prod in it is still
+  # protected.
+  - name: app
+    tier: standard
+    match:
+      paths: ["**"]
+`
+
 const starterUserConfig = `# applygate user config. https://github.com/Flurit/applygate/blob/main/docs/config.md
 version: 1
 # Observe mode: decisions are logged but nothing is blocked. Run
@@ -593,12 +621,22 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	noHooks := fs.Bool("no-hooks", false, "write the config only; do not detect agents or install hooks")
 	scope := fs.String("scope", "user", "where to install the hooks: user (fires from any directory) or project (this directory's settings only)")
+	kind := fs.String("for", "infra", "infra (Terraform and cloud: every directory is protected unless an environment names it) or app (an application: the code is standard and remote databases are protected)")
 	template := fs.Bool("template", false, "for a template or example repository: write the config and the template hooks for "+strings.Join(hostinstall.TemplateAgents, ", ")+", which run applygate where it is installed and name no path on this machine (docs/templates.md)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	starter := starterConfig
+	switch *kind {
+	case "infra":
+	case "app":
+		starter = appStarterConfig
+	default:
+		fmt.Fprintf(stderr, "--for must be infra or app, not %q\n", *kind)
+		return 2
+	}
 	if *template {
-		return initTemplate(stdout, stderr)
+		return initTemplate(starter, stdout, stderr)
 	}
 	if *scope != "user" && *scope != "project" {
 		fmt.Fprintf(stderr, "--scope must be user or project, not %q\n", *scope)
@@ -616,7 +654,7 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 1
 	} else {
-		_, werr := f.WriteString(starterConfig)
+		_, werr := f.WriteString(starter)
 		if cerr := f.Close(); werr != nil || cerr != nil {
 			fmt.Fprintln(stderr, "could not write", config.FileName)
 			return 1
@@ -807,14 +845,14 @@ func strictShapesState(cfg *config.Config) string {
 // initTemplate writes what a template or example repository commits: the
 // starter config, if there is none, and the template hooks at project scope.
 // It installs nothing on this machine and writes no user config.
-func initTemplate(stdout, stderr io.Writer) int {
+func initTemplate(starter string, stdout, stderr io.Writer) int {
 	if _, err := os.Lstat(config.FileName); err == nil {
 		fmt.Fprintf(stdout, "keeping the existing %s\n", config.FileName)
 	} else if f, err := os.OpenFile(config.FileName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	} else {
-		_, werr := f.WriteString(starterConfig)
+		_, werr := f.WriteString(starter)
 		if cerr := f.Close(); werr != nil || cerr != nil {
 			fmt.Fprintln(stderr, "could not write", config.FileName)
 			return 1

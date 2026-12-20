@@ -132,6 +132,22 @@ Each target is written as `scheme://host:port/name`, with no user name or passwo
 - **A database file is in a directory,** and the file brings that directory's tier, as a state file does.
 - **An unknown database is protected.** That covers a host or connection string that cannot be resolved, a variable set by a secrets runner (`doppler run`, `op run`) or a development-environment runner (`direnv exec`, `mise exec`), a `.env` value that refers to another variable, and a file that names the database and that an earlier step of the same command writes.
 
+**An application repository** (`applygate init --for app`). The default config protects every directory no environment names, so in an application `pnpm dev`, `npm test` and `pnpm install` ask: they are not plain commands. `--for app` writes a config that turns this round. The repository is standard, so building, testing and running the code go ahead and a destroy asks. A database on another machine is protected:
+
+```yaml
+environments:
+  - name: remote-databases
+    tier: protected
+    match:
+      databases: ["*://*.*", "\\[*", "supabase://*", "neon://*", "planetscale://*", "turso://*", "pgservice://*"]
+  - name: app
+    tier: standard
+    match:
+      paths: ["**"]
+```
+
+`*://*.*` is any host with a dot in its name: `db.example.com`, an RDS, Neon or MongoDB Atlas endpoint, an IPv4 address. `\[*` is an IPv6 address. The rest are the hosted databases and PostgreSQL service names. `localhost`, a Unix socket and a sqlite file stay standard, and so does a Docker Compose service name such as `db`, which has no dot. Add your production hosts if they do not fit, and the local ports you tunnel to production (`localhost:5433`). Name hints still apply, so a host or path with `prod` in it is protected. Package scripts are not read: `pnpm db:push` runs at the repository's tier, whatever database the script reaches ([limits.md](limits.md#databases)).
+
 `unknown_dir` applies when the host reports only the session root and not the directory a command runs in (Codex 0.165.0; see [hosts.md](hosts.md)). `most_protected` (the default) judges the command at the most protected tier it could be in under the root: every environment whose `paths` could match a directory under the root, every environment with `workspaces`, `backends`, `aws_profiles` or `aws_accounts` matchers, and `strict`/`default_tier` for an unmatched directory ([policy.md](policy.md) step 4). `session_root` judges it at the root as if it ran there, which is what applygate v0.1.4 and earlier did. Only the user config can set `session_root`; a repository config may set `most_protected` to switch it back on, and any other value in a repository config is ignored. A `cd` or `-chdir` inside the command always wins over this setting.
 
 `wrappers` lists a team's own runners that execute the command in their arguments, so applygate analyzes that command instead of the runner. The command starts after `--` when there is one, otherwise after `skip` positional arguments; `profile_arg` names the positional that is an AWS profile or role, which counts as a tier signal like `AWS_PROFILE`. Built-in runners (`aws-vault`, `gds aws`, `direnv`, `mise`, `nix-shell`, …) need no entry, and an unknown runner around `terraform`, `tofu` or `terragrunt` is caught by the backstop anyway; list a runner here when it wraps other tools such as `aws` or `kubectl`, or to get its profile argument used for the tier. Entries from the user and repository configs are combined.
