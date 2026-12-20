@@ -44,7 +44,7 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
       - run: terraform init -input=false && terraform plan -input=false -out=tfplan
         working-directory: envs/prod
-      - uses: Flurit/applygate@v0.9.1
+      - uses: Flurit/applygate@v0.10.0
         id: gate
         with:
           plan: tfplan
@@ -66,7 +66,7 @@ error, missing binary) always fails the job: the gate fails closed.
 
 Inputs: `plan` (required), `tier`, `fail-on`, `working-directory`, `comment` and `comment-key` ([below](#a-comment-on-the-pull-request)),
 `terraform` (`tofu` for OpenTofu), `trust-config` (read the repository's
-`.applygate.yaml`, default false), `version` (a release tag such as v0.9.1;
+`.applygate.yaml`, default false), `version` (a release tag such as v0.10.0;
 anything else is an error), and `binary` to skip the download and
 use a binary already on the runner. The release is installed with the
 `install.sh` that comes with the action, at the ref your workflow pins, and its
@@ -112,7 +112,7 @@ A `.gitlab-ci.yml` with three jobs: `plan` makes the plan, `gate` judges it, and
 ```yaml
 variables:
   TF_DIR: envs/prod
-  APPLYGATE_VERSION: v0.9.1
+  APPLYGATE_VERSION: v0.10.0
 
 stages: [plan, gate, apply]
 
@@ -177,7 +177,7 @@ The server's image needs the binary. Build one from Atlantis's image, with the r
 
 ```dockerfile
 FROM ghcr.io/runatlantis/atlantis:v0.50.0
-ARG APPLYGATE_VERSION=v0.9.1
+ARG APPLYGATE_VERSION=v0.10.0
 USER root
 RUN apk add --no-cache cosign \
  && curl -fsSL "https://raw.githubusercontent.com/Flurit/applygate/${APPLYGATE_VERSION}/install.sh" \
@@ -266,7 +266,7 @@ jobs:
       # checkout, setup-terraform and terraform plan as above
       # comment needs v0.6.2 or later: the action at an earlier tag has no
       # such input and would run the check without commenting.
-      - uses: Flurit/applygate@v0.9.1
+      - uses: Flurit/applygate@v0.10.0
         with:
           plan: tfplan
           working-directory: envs/prod
