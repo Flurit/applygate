@@ -20,7 +20,21 @@ func TestMain(m *testing.M) {
 	if os.Getenv("APPLYGATE_TEST_MAIN") == "1" {
 		os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
-	os.Exit(m.Run())
+	// Keep every test off the machine's own applygate files. A test that
+	// sets HOME but not XDG_CONFIG_HOME (GitHub's runners set it) would
+	// otherwise write the user config there, as init does, and a later
+	// test would read it: an observe-mode config makes the hook answer
+	// nothing.
+	dir, err := os.MkdirTemp("", "applygate-cmd-test")
+	if err != nil {
+		panic(err)
+	}
+	for _, v := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
+		os.Setenv(v, filepath.Join(dir, strings.ToLower(v)))
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
 }
 
 const (

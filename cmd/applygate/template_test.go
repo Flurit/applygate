@@ -17,6 +17,7 @@ import (
 func TestInitTemplate(t *testing.T) {
 	wd, home := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	isolateUserDirs(t)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	t.Chdir(wd)
 	var out, errb bytes.Buffer
@@ -52,6 +53,7 @@ func TestTemplateHookDefersToUserHook(t *testing.T) {
 	cfg := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
 	t.Setenv("HOME", t.TempDir())
+	isolateUserDirs(t)
 	event := `{"session_id":"t","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"terraform destroy -auto-approve"},"cwd":"` + t.TempDir() + `"}`
 	old := argv0
 	defer func() { argv0 = old }()
@@ -101,6 +103,7 @@ func TestTemplateHookDefersToUserHook(t *testing.T) {
 func TestInitForApp(t *testing.T) {
 	wd, home := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	isolateUserDirs(t)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	t.Chdir(wd)
 	var out, errb bytes.Buffer
@@ -155,5 +158,14 @@ func TestInitForApp(t *testing.T) {
 		if d.Verdict != c.want || tier != c.tier {
 			t.Errorf("%s: %s at %s, want %s at %s", c.command, d.Verdict, tier, c.want, c.tier)
 		}
+	}
+}
+
+// isolateUserDirs gives the test its own user config, state and cache
+// directories, so a config another test's init wrote is not read here.
+func isolateUserDirs(t *testing.T) {
+	t.Helper()
+	for _, v := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(v, t.TempDir())
 	}
 }
