@@ -233,4 +233,13 @@ func TestRedwoodDatabaseTarget(t *testing.T) {
 	if got := strings.Join(targets, " "); got != "postgres://db.prod:5432/app" {
 		t.Errorf("targets %q, want .env to win over .env.defaults", got)
 	}
+	// rw --cwd names the project; --load-env-files loads files not read.
+	elsewhere := t.TempDir()
+	targets, _, _ = target(t, elsewhere, "yarn rw --cwd "+dir+" prisma migrate reset --force", nil)
+	if got := strings.Join(targets, " "); got != "postgres://db.prod:5432/app" {
+		t.Errorf("rw --cwd: targets %q", got)
+	}
+	if _, _, unknown := target(t, dir, "yarn rw --load-env-files .env.x prisma migrate reset --force", nil); unknown == "" {
+		t.Error("rw --load-env-files leaves the database known")
+	}
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -83,13 +84,65 @@ func SettingsTemplateOnly(b []byte) bool {
 // call to it: the user hook judges every call in every directory, and
 // starting an agent that leaves user settings out (claude --setting-sources)
 // is blocked as tampering.
+//
+// Only an entry that judges what the template hook would counts: the event
+// and matcher hook install writes, applygate run by an absolute path, hooks
+// not turned off with disableAllHooks, and for Codex an entry trusted with
+// /hooks. Anything less and the template hook answers itself.
 func UserHookInstalled(agent string) bool {
 	p, err := SettingsPath(agent, "user")
 	if err != nil {
 		return false
 	}
 	b, err := os.ReadFile(p)
-	return err == nil && settingsHasDirect(b)
+	if err != nil {
+		return false
+	}
+	return userHookCovers(agent, p, b, func() []byte { c, _ := os.ReadFile(codexConfigPath()); return c })
+}
+
+func userHookCovers(agent, path string, b []byte, codexConfig func() []byte) bool {
+	spec, ok := specFor(agent)
+	if !ok {
+		return false
+	}
+	var doc map[string]any
+	if json.Unmarshal(b, &doc) != nil {
+		return false
+	}
+	if off, _ := doc["disableAllHooks"].(bool); off {
+		return false
+	}
+	lists := hookLists(doc)
+	found := false
+	for event, want := range spec.entries("x") {
+		wm, _ := want.(map[string]any)
+		wantMatcher, hasMatcher := wm["matcher"]
+		for _, e := range lists[event] {
+			em, _ := e.(map[string]any)
+			if hasMatcher && em["matcher"] != wantMatcher {
+				continue
+			}
+			for _, c := range entryCommands(e) {
+				m := ownEntry.FindStringSubmatch(strings.TrimSpace(c))
+				if m != nil && m[3] == agent && filepath.IsAbs(m[1]+m[2]) && isApplygateEntry(e) {
+					found = true
+				}
+			}
+		}
+	}
+	if !found {
+		return false
+	}
+	if agent == "codex" {
+		for _, st := range codexHookTrust(path, b, codexConfig()) {
+			if st.State == "trusted" {
+				return true
+			}
+		}
+		return false
+	}
+	return true
 }
 
 // InstallTemplate writes the template hook for agent into its project

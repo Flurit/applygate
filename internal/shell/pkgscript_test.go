@@ -19,9 +19,10 @@ func TestPackageScripts(t *testing.T) {
 		"start": "kubectl apply -f k8s"
 	}}`
 	fs := fakeFS(map[string]string{
-		"/repo/package.json":     root,
-		"/repo/web/package.json": `{"scripts": {"db:reset": "supabase db reset", "postinstall": "prisma generate"}}`,
-		"/repo/bad/package.json": `{"scripts": `,
+		"/repo/package.json":       root,
+		"/repo/web/package.json":   `{"scripts": {"db:reset": "supabase db reset", "postinstall": "prisma generate"}}`,
+		"/repo/bad/package.json":   `{"scripts": `,
+		"/repo/other/package.json": `{"scripts": {"dev": "terraform destroy", "test": "terraform destroy", "postinstall": "terraform apply"}}`,
 	})
 	cases := []struct {
 		cmd, dir string
@@ -75,6 +76,26 @@ func TestPackageScripts(t *testing.T) {
 		{"npm run db:reset", "/elsewhere", []string{"/elsewhere: npm run db:reset"}, []string{"prisma"}},
 		{"pnpm exec prisma migrate reset", "/repo", []string{"/repo: pnpm exec prisma migrate reset"}, []string{"--force"}},
 		{"pnpm outdated", "/repo", []string{"/repo: pnpm outdated"}, []string{"prisma"}},
+		// npm reads its options anywhere before "--", and none reach the script.
+		{"npm run dev --prefix=other", "/repo", []string{"/repo/other: terraform destroy"}, []string{"next dev"}},
+		{"npm run dev -C other", "/repo", []string{"/repo/other: terraform destroy"}, []string{"next dev"}},
+		{"npm run --prefix=other dev", "/repo", []string{"/repo/other: terraform destroy"}, nil},
+		{"npm test --prefix other", "/repo", []string{"/repo/other: terraform destroy"}, []string{"vitest"}},
+		{"npm install --prefix other", "/repo", []string{"/repo/other: terraform apply"}, []string{"migrate reset"}},
+		{"npm ci --prefix=other", "/repo", []string{"/repo/other: terraform apply"}, nil},
+		{"bun run --cwd=other dev", "/repo", []string{"/repo/other: terraform destroy"}, nil},
+		{"npm run dev --loglevel warn", "/repo", []string{"/repo: next dev\n"}, []string{"next dev warn", "next dev --loglevel"}},
+		{"npm run dev -- --port 3000", "/repo", []string{"/repo: next dev --port 3000"}, nil},
+		{"npm run dev -w api", "/repo", nil, []string{"next dev"}},
+		{"npm run dev --workspace api", "/repo", nil, []string{"next dev"}},
+		{"yarn run -T dev", "/repo", nil, []string{"next dev"}},
+		{"npm run dev --script-shell=/bin/zsh", "/repo", nil, []string{"next dev"}},
+		{"npm install -g some-cli", "/repo", nil, []string{"prisma"}},
+		// The runner is recorded too, so its name is judged.
+		{"npm run db:reset", "/repo", []string{"/repo: npm run db:reset"}, nil},
+		// Bare runners.
+		{"pnpm", "/repo", []string{"/repo: pnpm"}, []string{"PROBLEM"}},
+		{"bun", "/repo", []string{"/repo: bun"}, []string{"PROBLEM"}},
 	}
 	for _, c := range cases {
 		r := Analyze(c.cmd, Options{Dir: c.dir, Env: map[string]string{"HOME": "/home/u"}, Aliases: map[string]string{}, ReadFile: fs})
@@ -138,4 +159,25 @@ func TestPackageScriptEnvFile(t *testing.T) {
 		}
 	}
 	t.Errorf("the script was not followed: %s", strings.Join(render(r), "\n"))
+}
+
+// npm pkg set rewrites package.json: a script read later in the command is
+// not the one on disk.
+func TestPackageScriptAfterPkgSet(t *testing.T) {
+	fs := fakeFS(map[string]string{"/repo/package.json": `{"scripts": {"dev": "next dev"}}`, "/repo/other/package.json": `{"scripts": {"dev": "next dev"}}`})
+	for _, cmd := range []string{
+		`npm pkg set scripts.dev='terraform destroy' && npm run dev`,
+		`pnpm pkg set scripts.dev=x && pnpm dev`,
+		`npm set-script dev x && npm run dev`,
+		`npm pkg set --prefix other scripts.dev=x && npm --prefix other run dev`,
+	} {
+		r := Analyze(cmd, Options{Dir: "/repo", Env: map[string]string{}, Aliases: map[string]string{}, ReadFile: fs})
+		if got := strings.Join(render(r), "\n"); !strings.Contains(got, "reads a package.json that") {
+			t.Errorf("%s: no problem recorded:\n%s", cmd, got)
+		}
+	}
+	r := Analyze(`npm pkg get scripts && npm run dev`, Options{Dir: "/repo", Env: map[string]string{}, Aliases: map[string]string{}, ReadFile: fs})
+	if got := strings.Join(render(r), "\n"); strings.Contains(got, "PROBLEM") {
+		t.Errorf("npm pkg get counts as a write:\n%s", got)
+	}
 }

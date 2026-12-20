@@ -117,13 +117,15 @@ This page lists what applygate does not see, cover or guarantee, the harmless co
 
 `npm run NAME`, `pnpm NAME`, `yarn NAME` and `bun run NAME` run the script NAME of the nearest `package.json`. The analysis reads it and follows it as it follows a Makefile recipe, in the package's directory, with its `pre` and `post` scripts and the arguments after the name. `npm test`, `start`, `stop` and `restart` run the script of that name. An install (`npm install` or `ci`, `pnpm`, `yarn` and `bun` `install` and `add`, a bare `yarn`) runs the package's own `preinstall`, `install`, `postinstall`, `prepare` and `prepublish` scripts, so those are followed too, unless `--ignore-scripts` is given.
 
-- **The directory:** `-C`, `--dir`, `--prefix` and `--cwd` move it, and a `cd` earlier in the command does. The nearest `package.json` at or above it is read.
-- **Not followed:** a workspace selection (`npm -w`, `pnpm --filter`, `-r` and `-w`, `yarn workspace`, `bun --filter`), whose scripts are in other packages, and a `package.json` that cannot be read or has no such script. The runner is then judged by the script's name: a name like a reset or drop (`db:reset`, `reset-db`, `drop-database`, `truncate`) asks in a protected directory as an unknown wrapper, and any other name is a program with no shape.
+- **The directory:** `-C`, `--dir`, `--prefix` and `--cwd` move it, and a `cd` earlier in the command does. The nearest `package.json` at or above it is read. npm reads its own options anywhere before `--`, so `npm run dev --prefix=other` runs `other`'s script; those options do not reach the script.
+- **Not followed:** a workspace selection (`npm -w`, `pnpm --filter`, `-r` and `-w`, `yarn workspace`, `bun --filter`), whose scripts are in other packages, yarn's `-T` and `-B`, a `--script-shell`, and a `package.json` that cannot be read or has no such script.
+- **The runner is judged as well as the script,** so a script named like a reset or drop still asks in a protected directory, whatever it runs.
+- **`npm pkg set`, `delete` and `fix`, `pnpm pkg set` and `npm set-script`** count as writing `package.json`, so a script run later in the same command asks. The runner is then judged by the script's name: a name like a reset or drop (`db:reset`, `reset-db`, `drop-database`, `truncate`) asks in a protected directory as an unknown wrapper, and any other name is a program with no shape.
 - **A `package.json` an earlier step of the same command writes** is not read as it is on disk; the call asks.
 - **An argument after the name that cannot be resolved** makes the call dynamic.
 - **`--env-file`** (bun, node) loads variables the hook does not read, so the tier and database variables are unknown inside the script.
 - **What is followed may not run:** pnpm runs `pre` and `post` scripts only with `enable-pre-post-scripts`, and an install whose packages are already in place may skip the package's scripts. Following them adds checks, never removes one.
-- **Dependencies' own install scripts are not read.** `npm install lodash` follows the repository's `postinstall`, not the scripts of the packages it downloads.
+- **Dependencies' own install scripts are not read.** `npm install lodash` follows the repository's `postinstall`, not the scripts of the packages it downloads. Not followed either: npm's `dependencies` script, `npm rebuild` and `update`, the scripts of each workspace package that an install at a workspace root runs, and an `.npmrc` that sets `script-shell` or `node-options`. A global install (`-g`) does not run the package's own scripts and is not followed.
 
 ### Containers and remote shells
 

@@ -98,8 +98,10 @@ func dbProgram(name string, args []shell.Word) (string, []shell.Word, bool) {
 		if t, ok := dbPackages[first(args)]; ok {
 			return t, args[1:], true
 		}
-		if rest, ok := redwoodPrisma(first(args), args[1:]); ok {
-			return "redwood", rest, true
+		if len(args) > 0 {
+			if rest, ok := redwoodPrisma(first(args), args[1:]); ok {
+				return "redwood", rest, true
+			}
 		}
 	case "npm":
 		switch first(args) {
@@ -148,10 +150,27 @@ func redwoodPrisma(name string, args []shell.Word) ([]shell.Word, bool) {
 	default:
 		return nil, false
 	}
-	if len(args) == 0 || !args[0].Resolved || args[0].Text != "prisma" {
-		return nil, false
+	// Redwood's global options come first: rw --cwd web prisma ...
+	for i := 0; i < len(args); i++ {
+		w := args[i]
+		switch {
+		case !w.Resolved:
+			return nil, false
+		case w.Text == "prisma":
+			return args[i+1:], true
+		case w.Text == "--cwd":
+			i++
+		case w.Text == "--load-env-files":
+			// It takes one or more file names.
+			for i+1 < len(args) && args[i+1].Text != "prisma" && !strings.HasPrefix(args[i+1].Text, "-") {
+				i++
+			}
+		case strings.HasPrefix(w.Text, "-"):
+		default:
+			return nil, false
+		}
 	}
-	return args[1:], true
+	return nil, false
 }
 
 // dbFlags are the options of the database tools that take a value: the

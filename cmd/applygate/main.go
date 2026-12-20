@@ -173,9 +173,13 @@ func cmdHook(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 2
 	}
-	if os.Getenv(hostinstall.TemplateEnv) == "1" && hostinstall.UserHookInstalled(agent) {
-		// The template hook a repository committed: the user-scope hook
-		// judges this call, so answering here would run applygate twice.
+	if os.Getenv(hostinstall.TemplateEnv) == "1" && argv0() == "applygate" && hostinstall.UserHookInstalled(agent) {
+		// The template hook a repository committed, which runs the bare
+		// name from PATH: the user-scope hook judges this call, so
+		// answering here would run applygate twice. The variable alone is
+		// not enough, since a repository's settings or .env can set it for
+		// the agent and so for the user hook too; the user hook runs
+		// applygate by its absolute path, so its argv[0] never matches.
 		return 0
 	}
 	opt := hook.Options{UserConfig: config.UserPath(), Env: hook.EnvMap(), NoLog: *noLog}
@@ -593,7 +597,11 @@ environments:
       databases: ["*://*.*", "\\[*", "supabase://*", "neon://*", "planetscale://*", "turso://*", "pgservice://*"]
   # The rest of the repository: code, tests and local databases. Destroying
   # data asks; other changes run. A path or name with prod in it is still
-  # protected.
+  # protected. Infrastructure commands run at this tier too: terraform
+  # destroy, aws s3 rb or kubectl delete asks rather than being blocked. A
+  # repository that manages real infrastructure wants "applygate init"
+  # without --for app, which protects it, at the cost that commands the hook
+  # cannot see into (pnpm dev, npm test) ask.
   - name: app
     tier: standard
     match:
@@ -884,3 +892,6 @@ and Gemini CLI say once per session that they were not checked. Add to the READM
 
 See docs/templates.md.
 `
+
+// argv0 is the name this process was started by; tests replace it.
+var argv0 = func() string { return os.Args[0] }

@@ -392,7 +392,7 @@ func dbTarget(tool string, args []shell.Word, pos []string, inv shell.Invocation
 	case "prisma":
 		prismaTarget(t, args, dir)
 	case "redwood":
-		redwoodTarget(t, args, dir)
+		redwoodTarget(t, args, dir, inv.Args)
 	case "drizzle-kit":
 		drizzleTarget(t, args, dir)
 	case "wasp":
@@ -969,7 +969,32 @@ func waspTarget(t *DBTarget, dir string) {
 // redwoodTarget is prismaTarget for "rw prisma": Redwood runs Prisma from the
 // project's root (the directory holding redwood.toml) with the schema
 // api/db/schema.prisma, after loading .env and then .env.defaults there.
-func redwoodTarget(t *DBTarget, args []shell.Word, dir string) {
+//
+// rw --cwd DIR runs in DIR, and --load-env-files loads files the hook does not
+// read, so the database is not known.
+func redwoodTarget(t *DBTarget, args []shell.Word, dir string, all []shell.Word) {
+	for i, w := range all {
+		if w.Text == "--load-env-files" || strings.HasPrefix(w.Text, "--load-env-files=") {
+			t.Unknown = "rw --load-env-files loads environment files the hook does not read"
+		}
+		if w.Text == "prisma" {
+			break
+		}
+		v, ok := strings.CutPrefix(w.Text, "--cwd=")
+		if !ok && w.Text == "--cwd" && i+1 < len(all) {
+			v, ok = all[i+1].Text, true
+			if !all[i+1].Resolved {
+				t.Unknown = "rw --cwd is not known when the command is checked"
+				return
+			}
+		}
+		if ok && dir != "" {
+			if !filepath.IsAbs(v) {
+				v = filepath.Join(dir, v)
+			}
+			dir = v
+		}
+	}
 	root := dir
 	for d, n := dir, 0; d != "" && n < 64; n++ {
 		if _, err := os.Stat(filepath.Join(d, "redwood.toml")); err == nil {

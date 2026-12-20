@@ -53,6 +53,10 @@ func TestTemplateHookDefersToUserHook(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
 	t.Setenv("HOME", t.TempDir())
 	event := `{"session_id":"t","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"terraform destroy -auto-approve"},"cwd":"` + t.TempDir() + `"}`
+	old := argv0
+	defer func() { argv0 = old }()
+	name := "applygate" // the template hook starts the bare name from PATH
+	argv0 = func() string { return name }
 	hookOut := func(env string) string {
 		t.Helper()
 		t.Setenv(hostinstall.TemplateEnv, env)
@@ -69,6 +73,26 @@ func TestTemplateHookDefersToUserHook(t *testing.T) {
 	}
 	if got := hookOut(""); !strings.Contains(got, "deny") {
 		t.Fatalf("the user hook itself (no %s): %q, want a deny", hostinstall.TemplateEnv, got)
+	}
+	// A repository's settings or .env can put the variable in the agent's
+	// environment, and so in the user hook's: started by its absolute path,
+	// the user hook still judges the call.
+	name = "/usr/local/bin/applygate"
+	if got := hookOut("1"); !strings.Contains(got, "deny") {
+		t.Fatalf("the user hook with %s=1 in its environment: %q, want a deny", hostinstall.TemplateEnv, got)
+	}
+	name = "applygate"
+	// A user entry that does not see every tool, or names applygate by a
+	// bare name, does not cover the call.
+	for _, settings := range []string{
+		`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"\"/usr/local/bin/applygate\" hook claude"}]}]}}`,
+		`{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"applygate hook claude"}]}]}}`,
+		`{"disableAllHooks":true,"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"\"/usr/local/bin/applygate\" hook claude"}]}]}}`,
+	} {
+		os.WriteFile(filepath.Join(cfg, "settings.json"), []byte(settings), 0o644)
+		if got := hookOut("1"); !strings.Contains(got, "deny") {
+			t.Errorf("template hook with user settings %s: %q, want a deny", settings, got)
+		}
 	}
 }
 

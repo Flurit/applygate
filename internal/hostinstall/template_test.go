@@ -140,3 +140,18 @@ func TestLaunchDirTemplateAndUserHook(t *testing.T) {
 		t.Fatalf("template hook plus user hook: %v", c)
 	}
 }
+
+// A Codex user hook covers the template hook's calls only once it is trusted.
+func TestUserHookCoversCodexOnlyWhenTrusted(t *testing.T) {
+	b := []byte(`{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"\"/usr/local/bin/applygate\" hook codex"}]}]}}`)
+	if userHookCovers("codex", "/home/u/.codex/hooks.json", b, func() []byte { return nil }) {
+		t.Error("an untrusted Codex user hook counts as covering")
+	}
+	claude := []byte(`{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"\"/usr/local/bin/applygate\" hook claude"}]}]}}`)
+	if !userHookCovers("claude", "/home/u/.claude/settings.json", claude, nil) {
+		t.Error("the entry hook install writes does not count as covering")
+	}
+	if userHookCovers("gemini", "/home/u/.gemini/settings.json", claude, nil) {
+		t.Error("a claude entry counts for gemini")
+	}
+}
