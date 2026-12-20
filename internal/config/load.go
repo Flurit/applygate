@@ -458,6 +458,7 @@ func mergeBytes(cfg *Config, path string, b []byte, l layer) error {
 	}
 	tighten("plan_gate.run_show", &cfg.PlanGate.RunShow, c.PlanGate.RunShow)
 	tighten("strict_shapes", &cfg.StrictShapes, c.StrictShapes)
+	tighten("coverage.databases", &cfg.Coverage.Databases, c.Coverage.Databases)
 	if c.PlanGate.ShowTimeout != "" {
 		cfg.PlanGate.ShowTimeout = c.PlanGate.ShowTimeout
 	}

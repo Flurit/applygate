@@ -340,6 +340,7 @@ When the analysis cannot follow where a command runs, or stops, the command is j
 
 ## Databases
 
+- **Database coverage is a preview.** It is newer than the infrastructure rules and has had less use, so expect gaps and false asks; report them as for any other bypass ([bypasses.md](bypasses.md)). `coverage: {databases: false}` in the user config turns it off ([config.md](config.md)).
 - **The database is found from what applygate can read before the command runs** ([config.md](config.md)). It is missed when:
   - the code that connects is an application script, a test or a seed file using a driver (`node seed.js`, `python reset.py`, a Rails runner): that is not a database command;
   - the tool reads its connection from a file applygate does not parse: a TypeORM data source, a `knexfile`, a Sequelize `config.json`, Django `settings.py`, Alembic's `env.py`, `atlas.hcl`, `pg_service.conf` (the service name is matched instead), `~/.my.cnf`;

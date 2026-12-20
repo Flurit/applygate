@@ -187,6 +187,11 @@ type Options struct {
 	// relative path from there with a guard file's name may then be one.
 	UnknownCwd bool
 	Cwd        string
+	// NoDatabases turns the database rules off (coverage.databases: false
+	// in the user or system config): database tools are then judged as any
+	// other program, and package script names are not read for database
+	// resets.
+	NoDatabases bool
 }
 
 // relGuard reports whether rel, written from dir, may be a guard file the
@@ -625,7 +630,7 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 	// runner (npx prisma, bundle exec rails, python manage.py). A runner
 	// the analysis followed into a package.json script is judged by the
 	// script's own commands.
-	if !inv.Followed || dbTools[name] {
+	if !opt.NoDatabases && (!inv.Followed || dbTools[name]) {
 		if a, ok := databaseActions(base, name, args, inv); ok {
 			return append(out, a)
 		}
@@ -705,7 +710,7 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 				return append(out, a)
 			}
 		}
-		if t := destructiveTarget(args); t != "" {
+		if t := destructiveTarget(args, opt); t != "" {
 			a := base
 			a.Class, a.Why = UnknownWrapper, "wrapper target "+t+" looks destructive and its body is not analyzed"
 			out = append(out, a)
@@ -713,7 +718,7 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 		return out
 	case "make", "gmake":
 		// Reached only when the Makefile or target could not be read.
-		if t := destructiveTarget(args); t != "" {
+		if t := destructiveTarget(args, opt); t != "" {
 			a := base
 			a.Class, a.Why = UnknownWrapper, "make target "+t+" looks destructive and its recipe could not be read"
 			out = append(out, a)
@@ -732,7 +737,7 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 
 	if strings.Contains(inv.Args[0].Text, "/") {
 		// A script we could not read (the analyzer follows readable ones).
-		if t := destructiveTarget([]shell.Word{{Text: shell.ProgName(inv.Args[0].Text), Resolved: true}}); t != "" {
+		if t := destructiveTarget([]shell.Word{{Text: shell.ProgName(inv.Args[0].Text), Resolved: true}}, opt); t != "" {
 			a := base
 			a.Class, a.Why = UnknownWrapper, "script "+inv.Args[0].Text+" looks destructive and could not be read"
 			out = append(out, a)

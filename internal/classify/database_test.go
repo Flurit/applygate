@@ -267,7 +267,7 @@ func TestDestructiveDatabaseTargetNames(t *testing.T) {
 		"db:migrate": false, "reset": false, "dropdown": false, "build": false, "db:seed": false,
 		"lint:data": false, "test:db": false,
 	} {
-		got := destructiveTarget([]shell.Word{{Text: name, Resolved: true}}) != ""
+		got := destructiveTarget([]shell.Word{{Text: name, Resolved: true}}, Options{}) != ""
 		if got != want {
 			t.Errorf("%s: destructive = %v, want %v", name, got, want)
 		}

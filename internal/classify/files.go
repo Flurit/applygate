@@ -17,12 +17,12 @@ var destructiveWord = regexp.MustCompile(`(?i)(^|[^a-z])(destroy|teardown|tear-d
 // not read, so the name is all there is to go on.
 var destructiveDBWord = regexp.MustCompile(`(?i)(^|[^a-z])(drop|truncate)([^a-z]|$)|(^|[^a-z])(db|database|schema|data)[^a-z]?(reset|purge|flush|wipe|clean)([^a-z]|$)|(^|[^a-z])(reset|purge|flush)[^a-z]?(db|database|schema|data)([^a-z]|$)`)
 
-func destructiveTarget(args []shell.Word) string {
+func destructiveTarget(args []shell.Word, opt Options) string {
 	for _, w := range args {
 		if strings.HasPrefix(w.Text, "-") {
 			continue
 		}
-		if destructiveWord.MatchString(w.Text) || destructiveDBWord.MatchString(w.Text) {
+		if destructiveWord.MatchString(w.Text) || !opt.NoDatabases && destructiveDBWord.MatchString(w.Text) {
 			return w.Text
 		}
 	}

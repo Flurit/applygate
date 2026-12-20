@@ -25,7 +25,7 @@ applygate reads these config files. Unknown keys are rejected.
   - preflight switches set to `false`;
   - `wrappers` over a shell, engine or interpreter;
   - `approvals: true`, `unknown_dir: session_root`, `log_path`, the network checks and the model judge;
-  - `strict_shapes: false` and `plan_gate.engines`.
+  - `strict_shapes: false`, `coverage.databases: false` and `plan_gate.engines`.
 
   In a repository config they are ignored, and `doctor` says which. Under a managed install the same holds for the user config, and its `judge` and `plan_gate.engines` are ignored whatever they say.
 - **Path patterns.** A repository config's paths, including `**` patterns, are relative to its own directory. The user config's `**` patterns match anywhere.
@@ -44,6 +44,8 @@ approvals: false         # user config only: on agents that cannot show an ask p
 log_path: ~/.local/state/applygate/decisions.jsonl   # user config only
 strict_shapes: true      # in a protected environment, ask about a shell command that is not a plain list or pipeline of known programs in their exact shapes (docs/policy.md step 3); false only from the user config. Not set: the same, except in a repository with no config (see the notes)
 aliases: {tf: terraform} # user config only
+coverage:
+  databases: true        # judge database clients, ORM and migration tools (a preview); false only from the user config
 
 environments:            # any matching signal applies; the most protected match wins
   - name: prod
@@ -101,6 +103,15 @@ protected_resources: []         # address globs whose destroy/replace is critica
 - **`false`** (user config only): strict shapes are off.
 
 A repository config, trusted or not, and a managed install both bring the full rule back for that repository. `applygate doctor` says which state applies in the current directory.
+
+**`coverage`** says which families of tools applygate judges beyond infrastructure, which is always covered. `databases` (on by default) covers database clients, ORM and migration tools ([policy.md](policy.md), "Databases"). Database coverage is a preview, newer than the infrastructure rules: every database decision says so in `applygate explain`. If it asks too often for your work, turn it off in the user config:
+
+```yaml
+coverage:
+  databases: false
+```
+
+Database tools are then judged as any other program, as in v0.10.0 and earlier: a plain `psql` call runs without a prompt, and a command that is not plain is asked about under strict shapes. Infrastructure commands are judged as before. A repository config may set `databases: true`, to turn coverage back on for that repository, but not `false`; under a managed install only the system config may turn it off.
 
 **Defaults.** Because the most protected matching environment wins, an environment that matches everything (`paths: ["**"]`) overrides every less protected one: `examples/**` → disposable plus `**` → standard makes the examples standard too. For a default, set `strict: false` and `default_tier` instead.
 

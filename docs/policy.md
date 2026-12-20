@@ -172,6 +172,8 @@ Some MCP tools type input into a shell that keeps running between calls: iTerm's
 
 #### Databases
 
+Database coverage is a preview, on by default; `coverage: {databases: false}` in the user config turns it off ([config.md](config.md)), and database tools are then judged as any other program.
+
 Database clients, ORM and migration tools and hosted-database CLIs get a class from what they would do to the data. They are reached directly or through a runner: `npx`, `bunx`, `pnpm dlx`/`exec`, `yarn`, `npm exec`, `bundle exec`, `python manage.py`, `python -m`.
 
 | Class | Examples |
