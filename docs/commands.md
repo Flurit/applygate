@@ -5,6 +5,7 @@
 | Command | What it does |
 |---|---|
 | `applygate init` | Write a starter config and install hooks for the agents it finds |
+| `applygate init --template` | For a template or example repository: write the starter config and hooks that name no path on this machine, for Claude Code, Codex and Gemini CLI ([templates.md](templates.md)) |
 | `applygate check "<cmd>"` | Dry-run a command (exit 0 allow, 4 ask, 3 block); `explain` shows the reasoning |
 | `applygate apply <planfile>` | Judge a saved plan, confirm, then apply |
 | `applygate trust` | Review and trust this repository's `.applygate.yaml`; until then it is not read and every directory is protected |

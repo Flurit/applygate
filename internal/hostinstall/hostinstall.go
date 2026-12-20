@@ -272,6 +272,12 @@ func hookBinaries(agent string, b []byte) ([]string, bool) {
 }
 
 func hookEntry(verb, agent, scope string, stdout, stderr io.Writer) int {
+	return hookEntryWith(verb, agent, scope, "", stdout, stderr)
+}
+
+// hookEntryWith is hookEntry with the command to install; "" is the usual
+// one, this binary's path.
+func hookEntryWith(verb, agent, scope, cmd string, stdout, stderr io.Writer) int {
 	spec, ok := specFor(agent)
 	if !ok {
 		fmt.Fprintf(stderr, "unsupported agent %q (supported: %s)\n", agent, strings.Join(hook.Agents, ", "))
@@ -320,7 +326,10 @@ func hookEntry(verb, agent, scope string, stdout, stderr io.Writer) int {
 		}
 	}
 	if verb == "install" {
-		for event, e := range spec.entries(fmt.Sprintf("%q hook %s", SelfPath(), agent)) {
+		if cmd == "" {
+			cmd = fmt.Sprintf("%q hook %s", SelfPath(), agent)
+		}
+		for event, e := range spec.entries(cmd) {
 			list, _ := hooks[event].([]any)
 			hooks[event] = append(list, e)
 		}
@@ -362,7 +371,9 @@ func hookEntry(verb, agent, scope string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	if verb == "install" {
+	if verb == "install" && isTemplateEntry(map[string]any{"command": cmd}) {
+		fmt.Fprintf(stdout, "wrote the template hook for %s in %s (replaced %d old entr%s)\n", agent, path, removed, plural(removed))
+	} else if verb == "install" {
 		fmt.Fprintf(stdout, "installed applygate hook for %s in %s (replaced %d old entr%s)\n", agent, path, removed, plural(removed))
 		for _, n := range hook.InstallNotes(agent) {
 			fmt.Fprintln(stdout, n)
@@ -468,8 +479,14 @@ func spliceJSON(orig []byte, doc map[string]any) ([]byte, error) {
 		out.Write(raw)
 	}
 	value := func(k string) []byte {
-		b, _ := json.MarshalIndent(doc[k], indent, indent)
-		return b
+		// Without HTML escaping, so a hook command keeps its >, < and &
+		// readable for the person who reviews the file.
+		var buf bytes.Buffer
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent(indent, indent)
+		_ = enc.Encode(doc[k])
+		return bytes.TrimRight(buf.Bytes(), "\n")
 	}
 	for _, e := range keys {
 		seen[e.key] = true

@@ -64,7 +64,7 @@ Usage:
                                       propose a .applygate.yaml from the observe-mode log: environments
                                       from the directories and signals seen, asks and blocks to review
   applygate selftest [-v]              run the scenario pack against this binary
-  applygate init [--no-hooks] [--scope user|project]
+  applygate init [--no-hooks] [--scope user|project] [--template]
                                       write a starter .applygate.yaml, detect agents, install their hooks (user scope)
   /usr/bin/sudo /path/to/applygate install --managed [--exclusive]
                                       root-owned install the agent's user cannot change: binary, system
@@ -172,6 +172,11 @@ func cmdHook(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
+	}
+	if os.Getenv(hostinstall.TemplateEnv) == "1" && hostinstall.UserHookInstalled(agent) {
+		// The template hook a repository committed: the user-scope hook
+		// judges this call, so answering here would run applygate twice.
+		return 0
 	}
 	opt := hook.Options{UserConfig: config.UserPath(), Env: hook.EnvMap(), NoLog: *noLog}
 	if !*noLog {
@@ -588,8 +593,12 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	noHooks := fs.Bool("no-hooks", false, "write the config only; do not detect agents or install hooks")
 	scope := fs.String("scope", "user", "where to install the hooks: user (fires from any directory) or project (this directory's settings only)")
+	template := fs.Bool("template", false, "for a template or example repository: write the config and the template hooks for "+strings.Join(hostinstall.TemplateAgents, ", ")+", which run applygate where it is installed and name no path on this machine (docs/templates.md)")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if *template {
+		return initTemplate(stdout, stderr)
 	}
 	if *scope != "user" && *scope != "project" {
 		fmt.Fprintf(stderr, "--scope must be user or project, not %q\n", *scope)
@@ -663,7 +672,9 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		}
 		if *scope == "user" {
 			if rel, err := hostinstall.SettingsPath(a, "project"); err == nil {
-				if b, err := os.ReadFile(rel); err == nil && hostinstall.SettingsHasApplygate(b) {
+				if b, err := os.ReadFile(rel); err == nil && hostinstall.SettingsTemplateOnly(b) {
+					fmt.Fprintf(stdout, "note: %s holds this repository's template hook; it leaves each call to the user-scope hook, so applygate runs once\n", rel)
+				} else if err == nil && hostinstall.SettingsHasApplygate(b) {
 					fmt.Fprintf(stdout, "note: %s also has a project-scope applygate hook; both will run here. Remove one with: applygate hook remove --agent %s --scope project\n", rel, a)
 				}
 			}
@@ -792,3 +803,46 @@ func strictShapesState(cfg *config.Config) string {
 	}
 	return "in a protected tier, every command that is not a plain list or pipeline of known programs is asked about (docs/policy.md)"
 }
+
+// initTemplate writes what a template or example repository commits: the
+// starter config, if there is none, and the template hooks at project scope.
+// It installs nothing on this machine and writes no user config.
+func initTemplate(stdout, stderr io.Writer) int {
+	if _, err := os.Lstat(config.FileName); err == nil {
+		fmt.Fprintf(stdout, "keeping the existing %s\n", config.FileName)
+	} else if f, err := os.OpenFile(config.FileName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	} else {
+		_, werr := f.WriteString(starterConfig)
+		if cerr := f.Close(); werr != nil || cerr != nil {
+			fmt.Fprintln(stderr, "could not write", config.FileName)
+			return 1
+		}
+		fmt.Fprintf(stdout, "wrote %s. Edit the environments to match the template.\n", config.FileName)
+	}
+	for _, a := range hostinstall.TemplateAgents {
+		if r := hostinstall.InstallTemplate(a, stdout, stderr); r != 0 {
+			return r
+		}
+	}
+	fmt.Fprint(stdout, templateReadme)
+	return 0
+}
+
+// templateReadme is what init --template asks the author to tell the
+// people who use the template.
+const templateReadme = `
+Commit .applygate.yaml, .claude/settings.json, .codex/hooks.json and .gemini/settings.json.
+Where applygate is installed, the hooks run it; where it is not, calls run and Claude Code
+and Gemini CLI say once per session that they were not checked. Add to the README:
+
+  This repository comes with applygate, which stops coding agents from changing production
+  without a person (https://github.com/Flurit/applygate). To turn it on:
+    1. install applygate (https://github.com/Flurit/applygate#install-the-hook);
+    2. read .applygate.yaml, then run "applygate trust" in this repository;
+    3. optionally, run "applygate hook install --agent claude --scope user" (or codex, gemini):
+       that hook covers your other repositories too, and blocks calls if applygate goes missing.
+
+See docs/templates.md.
+`
