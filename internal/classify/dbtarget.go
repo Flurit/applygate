@@ -3,6 +3,7 @@ package classify
 import (
 	"net"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -392,6 +393,8 @@ func dbTarget(tool string, args []shell.Word, pos []string, inv shell.Invocation
 		prismaTarget(t, args, dir)
 	case "drizzle-kit":
 		drizzleTarget(t, args, dir)
+	case "wasp":
+		waspTarget(t, dir)
 	case "rails", "rake":
 		railsTarget(t, args, pos, inv)
 	case "django":
@@ -936,4 +939,27 @@ func refersToVar(v string) bool {
 		v = auth + "/" + path
 	}
 	return strings.Contains(v, "$") || strings.Contains(v, "`")
+}
+
+// waspTarget reads DATABASE_URL from .env.server in the Wasp project's root,
+// the nearest directory at or above dir that holds .wasproot. With no
+// DATABASE_URL, Wasp uses its own development database on localhost.
+func waspTarget(t *DBTarget, dir string) {
+	t.URLVars = []string{"DATABASE_URL"}
+	if dir == "" {
+		return
+	}
+	root := dir
+	for d, n := dir, 0; n < 64; n++ {
+		if _, err := os.Stat(filepath.Join(d, ".wasproot")); err == nil {
+			root = d
+			break
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			break
+		}
+		d = parent
+	}
+	dotenv(t, root, ".env.server")
 }

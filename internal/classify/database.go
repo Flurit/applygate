@@ -29,7 +29,7 @@ var dbPackages = map[string]string{
 var dbTools = toSet("psql", "pgcli", "mysql", "mariadb", "mycli", "sqlite3", "litecli", "usql", "sqlcmd", "cockroach",
 	"mongosh", "mongo", "redis-cli", "valkey-cli", "dropdb", "createdb", "pg_restore", "mysqladmin", "mariadb-admin",
 	"mongorestore", "mongoimport", "prisma", "drizzle-kit", "rails", "rake", "django", "alembic", "sequelize", "typeorm",
-	"knex", "supabase", "flyway", "liquibase", "atlas", "neonctl", "pscale", "turso", "mikro-orm", "railway")
+	"knex", "supabase", "flyway", "liquibase", "atlas", "neonctl", "pscale", "turso", "mikro-orm", "railway", "wasp")
 
 // DatabaseTools are the program names the database rules read, for the
 // lists of programs a repository config may not redeclare as a wrapper.
@@ -240,7 +240,7 @@ func databaseAction(base Action, name string, args []shell.Word, inv shell.Invoc
 	// or supabase db reset, one for the others.
 	need := 1
 	switch tool {
-	case "prisma", "supabase", "atlas", "neonctl", "pscale", "turso", "railway":
+	case "prisma", "supabase", "atlas", "neonctl", "pscale", "turso", "railway", "wasp":
 		need = 2
 	}
 	if unresolved && len(pos) < need && !sqlClient(tool) && tool != "redis-cli" && tool != "valkey-cli" && tool != "mongosh" && tool != "mongo" {
@@ -852,6 +852,25 @@ func ormAction(a Action, tool string, args []shell.Word, pos []string) (Action, 
 			return destroy("mikro-orm " + p0 + " removes data")
 		case "schema:update", "schema:create", "migration:up", "seeder:run":
 			return change("mikro-orm " + p0 + " changes the database")
+		}
+	case "wasp":
+		// Wasp runs Prisma on the project's database: db reset is prisma
+		// migrate reset, db migrate-dev is prisma migrate dev. Its other
+		// commands (start, build, deploy) are not database commands here.
+		switch {
+		case p0 == "db" && p1 == "reset":
+			return destroy("wasp db reset drops the database and every row in it, then applies the migrations again")
+		case p0 == "db" && p1 == "migrate-dev":
+			return change("wasp db migrate-dev changes the database and may offer to reset it")
+		case p0 == "db" && p1 == "seed":
+			return change("wasp db seed writes rows")
+		case p0 == "db" && p1 == "studio":
+			return change("wasp db studio opens an editor for the database's rows")
+		case p0 == "db" && p1 == "start", p0 == "start" && p1 == "db":
+			a.Class, a.Sub, a.Why = ReadOnly, strings.TrimSpace(p0+" "+p1), "starts the local development database"
+			return a, true
+		case p0 == "db":
+			return change("wasp " + strings.TrimSpace(p0+" "+p1))
 		}
 	case "supabase":
 		switch {

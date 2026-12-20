@@ -190,3 +190,25 @@ func TestDotenvValuesThatLookLikeVariables(t *testing.T) {
 		t.Errorf("quoting: %q", got)
 	}
 }
+
+// Wasp reads DATABASE_URL from .env.server in the project's root, the
+// directory that holds .wasproot, wherever in the project it is run.
+func TestWaspDatabaseTarget(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "src", "client"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".wasproot"), nil, 0o644)
+	if targets, _, _ := target(t, filepath.Join(dir, "src", "client"), "wasp db reset", nil); len(targets) != 0 {
+		t.Errorf("no .env.server: targets %q, want none (Wasp's own development database)", targets)
+	}
+	os.WriteFile(filepath.Join(dir, ".env.server"), []byte("DATABASE_URL=postgres://u:p@db.prod/app\n"), 0o644)
+	for _, d := range []string{dir, filepath.Join(dir, "src", "client")} {
+		targets, _, unknown := target(t, d, "wasp db migrate-dev", nil)
+		if got := strings.Join(targets, " "); got != "postgres://db.prod:5432/app" || unknown != "" {
+			t.Errorf("in %s: targets %q unknown %q", d, got, unknown)
+		}
+	}
+	targets, _, _ := target(t, dir, "wasp db seed", map[string]string{"DATABASE_URL": "postgres://env.wins/app"})
+	if got := strings.Join(targets, " "); !strings.Contains(got, "env.wins") {
+		t.Errorf("the environment's DATABASE_URL is not read: %q", got)
+	}
+}

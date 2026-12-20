@@ -112,6 +112,10 @@ func TestInitForApp(t *testing.T) {
 		{"DATABASE_URL=postgres://localhost:5432/app npm run db:reset", policy.Ask, config.Standard},
 		{"DATABASE_URL=postgres://db.example.com/app pnpm db:push", policy.Ask, config.Protected},
 		{"DATABASE_URL=postgres://db.example.com/app npm run db:reset", policy.Block, config.Protected},
+		// Wasp runs Prisma: judged by the database in .env.server or the environment.
+		{"wasp db migrate-dev", policy.Allow, config.Standard},
+		{"wasp db reset", policy.Ask, config.Standard},
+		{"DATABASE_URL=postgres://db.example.com/app wasp db reset", policy.Block, config.Protected},
 	}
 	for _, c := range cases {
 		ev := policy.Event{Agent: "claude", Tool: "Bash", Kind: policy.KindShell, Cwd: wd, Command: c.command, DirKnown: true, CanAsk: true}
