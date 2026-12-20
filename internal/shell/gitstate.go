@@ -552,9 +552,15 @@ func GitSafeKey(k, v string, network bool) bool {
 		if sub != "lfs" {
 			return false
 		}
+		// Each key takes only what git lfs install writes for it, with or
+		// without --skip-smudge (which adds --skip to smudge and process).
 		switch name {
-		case "clean", "smudge", "process":
-			return v == "git-lfs clean -- %f" || v == "git-lfs smudge -- %f" || v == "git-lfs filter-process"
+		case "clean":
+			return v == "git-lfs clean -- %f"
+		case "smudge":
+			return v == "git-lfs smudge -- %f" || v == "git-lfs smudge --skip -- %f"
+		case "process":
+			return v == "git-lfs filter-process" || v == "git-lfs filter-process --skip"
 		}
 		return name == "required"
 	case "protocol":

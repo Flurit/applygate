@@ -10,6 +10,7 @@ applygate scan --dir ~/infra   # only calls made in this directory or under it
 applygate scan --all           # list every call it would block or ask about
 applygate scan --share         # counts only, to send to someone else
 applygate scan --json          # one JSON object per judged call
+applygate scan --merge a.json b.json   # add up several machines' --share --json files
 ```
 
 ## What your agents can reach
@@ -48,9 +49,105 @@ Each recorded call is rebuilt as the hook input its agent would have sent and pa
 
 ## A summary you can send
 
-`applygate scan --share` prints the counts of a scan and nothing else: sessions, calls, how many infrastructure commands would be blocked, asked about and allowed, the share of other shell commands asked about, and the boundary level with the number of checks in each state. It holds no command, path, repository, account or program name. The reasons for asks are put in a fixed set of kinds ("a program with no option list", "shell syntax beyond a plain command") instead of being quoted, because a reason can name a program or a file.
+`applygate scan --share` prints the counts of a scan and nothing else. Its second line is one sentence for a reader in a hurry ("In the last 7 days, agents issued 21 infrastructure commands: applygate would block 9 and ask about 0."), and the rest gives sessions, calls, how many infrastructure commands would be blocked, asked about and allowed, the share of other shell commands asked about, and the boundary level with the number of checks in each state. It holds no command, path, repository, account or program name. The reasons for asks are put in a fixed set of kinds ("a program with no option list", "shell syntax beyond a plain command") instead of being quoted, because a reason can name a program or a file.
 
 It is meant for telling someone outside your organization, such as the applygate maintainers, how often applygate would get in your way, without showing them your work. It is printed to your terminal; applygate sends it nowhere.
+
+`applygate scan --share --json` prints the same counts as one JSON object, for combining summaries from several machines. It holds the same fields as the text and nothing more, and every count of the text is in it:
+
+```json
+{
+  "schema": 1,
+  "applygate": "0.10.0",
+  "days": 30,
+  "sessions": {"claude": 41, "codex": 9},
+  "tool_calls": 3120, "judged": 3102, "directory_gone": 18, "decision_failed": 0,
+  "repositories": 6, "repositories_with_trusted_config": 1,
+  "infrastructure": {"total": 57, "block": 3, "ask": 9, "allow": 41, "saved_plans": 4,
+                     "changes_issued": 12, "changes_in_protected_or_unnamed": 5},
+  "guard_files": {"total": 2, "block": 2, "ask": 0},
+  "other_shell": {"total": 1830, "ask": 61, "allow": 1769, "asks_no_config": 40,
+                  "asks_by_agent": {"claude": 52, "codex": 9},
+                  "asks_by_reason": {"a program with no option list": 30, "shell syntax beyond a plain command": 31}},
+  "boundary": {"checked": true, "level": 0, "credentials": null,
+               "checks": {"L1": {"ok": 0, "attested": 0, "failed": 0, "not_verified": 1}, "L2": {"ok": 0, "attested": 0, "failed": 0, "not_verified": 1},
+                         "L3": {"ok": 0, "attested": 0, "failed": 0, "not_verified": 3}}}
+}
+```
+
+- `schema` changes only when a field changes meaning or goes away; a new field keeps the number.
+- `credentials` is `null` unless `--boundary` asked the cloud; `boundary` is `null` when no boundary check ran.
+- `asks_by_reason` uses the same fixed kinds as the text, never a quoted reason.
+
+## A weekly digest
+
+A scheduled `scan --days 7 --share` posted to a team channel tells everyone what the agents did that week, in counts only. applygate itself posts nothing and sends nothing ([telemetry.md](telemetry.md)); the script below does the posting, with `jq` and `curl`.
+
+1. Create a Slack [incoming webhook](https://api.slack.com/messaging/webhooks) for the channel. Keep its address in a `curl` config file that only you can read, so it is not on a command line or in the script:
+
+   ```bash
+   mkdir -p ~/.config/applygate-digest
+   printf 'url = "%s"\n' 'https://hooks.slack.com/services/…' > ~/.config/applygate-digest/webhook.curl
+   chmod 600 ~/.config/applygate-digest/webhook.curl
+   ```
+
+2. Save this as `~/bin/applygate-digest` and make it executable (`chmod +x`). Use the full path of `applygate` (`command -v applygate`), because a scheduled job has a short `PATH`:
+
+   ```sh
+   #!/bin/sh
+   # Post a weekly, counts-only applygate scan summary to a Slack channel.
+   set -eu
+   /usr/local/bin/applygate scan --days 7 --share |
+     jq -Rs 'split("\n")[1] as $h | {text: ($h + "\n```\n" + . + "```")}' |
+     curl -fsS -K "$HOME/.config/applygate-digest/webhook.curl" -H 'Content-Type: application/json' --data @-
+   ```
+
+   The message starts with the one-sentence summary and holds the full counts below it.
+
+3. Schedule it. With `cron` (Linux, and macOS), every Monday at 09:00:
+
+   ```
+   0 9 * * 1 $HOME/bin/applygate-digest
+   ```
+
+   On macOS, a `launchd` agent with `StartCalendarInterval` (`Weekday` 1, `Hour` 9) does the same and runs at the next wake if the Mac was asleep.
+
+The scan reads only the sessions of the user it runs as, on that machine. Run it on each machine whose agents you want to count; to add several machines up, see [For a team](#for-a-team). The webhook address is a secret: anyone who has it can post to the channel, and an agent running as you can read the file, so use a webhook made for this channel only.
+
+## For a team
+
+One person's scan says what their agents did. For a team, each person runs the scan on their own machine, and one person adds the results up. `scan` reads the sessions the agents left on the machine it runs on, so a CI job cannot do this for you: a runner has none.
+
+1. Agree on a window, and have everyone run the same command:
+
+   ```bash
+   applygate scan --days 30 --share --json > scan.json
+   ```
+
+   The file holds counts only, the same as the text of `--share`, and nothing that names a person, a machine, a repository or a command. Read it before you send it.
+
+2. Collect the files in one place: a shared folder, or attachments in a team channel. Name them anything; the names are not read.
+
+3. Add them up:
+
+   ```bash
+   applygate scan --merge scans/*.json          # the text of --share, for the whole team
+   applygate scan --merge --json scans/*.json   # the same as one JSON object
+   ```
+
+The result has the same lines as `--share`, counted over every machine, and these:
+
+- **machines**: how many files were added up, and which applygate versions wrote them;
+- **boundary levels**: how many machines are at L0, L1, L2 and L3, how many had checks that failed to run, and how many were not checked. The boundary line gives the lowest level among the machines checked: the team is as exposed as its most exposed machine;
+- **repositories** is a sum, so a repository used on two machines counts twice.
+
+The files hold no name of a machine, so `--merge` cannot tell that two of them are the same: a file given twice, or sent twice, counts twice. Check that each machine sent one file.
+
+The headline reads, for example: "In the last 30 days on 12 machines, agents issued 140 infrastructure commands: applygate would block 31 and ask about 9."
+
+`--merge` refuses files that cover different windows (a week added to a month says nothing), files of a schema it does not know, a file that is itself a merged result, and a file that holds more than one report (`cat a.json b.json > all.json`): give each machine's file as its own argument. Every file is checked before it is read: a negative or huge count, an agent name applygate does not know, or a boundary level that does not exist is refused; a version that is not a release number (`0.10.0`) or `dev` is shown as "unknown", and an ask reason that is not one of the fixed kinds counts as "another reason". So a file cannot put text of its own into the result.
+
+**What the person who collects them sees.** The result holds only totals, but each file holds one machine's counts. Whoever collects the files can open each one. If the totals are meant to say how the team works, not how one person does, collect the files without names (an anonymous form, or a folder where people drop files), and say so when you ask.
 
 ## What it reads
 

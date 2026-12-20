@@ -37,14 +37,24 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 	days := fs.Int("days", 30, "how many days back to read; 0 reads every session the agents kept")
 	dir := fs.String("dir", "", "only calls made in this directory or under it")
 	all := fs.Bool("all", false, "list every call it would block or ask about, not the latest 10 of each")
-	asJSON := fs.Bool("json", false, "print one JSON object per judged call instead of the report")
+	asJSON := fs.Bool("json", false, "print one JSON object per judged call instead of the report; with --share, the counts as one JSON object")
 	boundary := fs.Bool("boundary", false, "also ask AWS, Google Cloud, Azure and the clusters what the credentials here can do (read-only), as applygate doctor --boundary does")
 	share := fs.Bool("share", false, "print counts only, with no command, path or name, to send to someone else")
+	merge := fs.Bool("merge", false, "add up the scan --share --json files of several machines, given as arguments; with --json, as one JSON object")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if fs.NArg() != 0 || *days < 0 || *asJSON && (*share || *boundary) {
-		fmt.Fprintln(stderr, "usage: applygate scan [--days N] [--dir DIR] [--boundary] [--all | --share]\n       applygate scan [--days N] [--dir DIR] --json")
+	if *merge {
+		other := false
+		fs.Visit(func(f *flag.Flag) { other = other || f.Name != "merge" && f.Name != "json" })
+		if other || fs.NArg() == 0 {
+			fmt.Fprintln(stderr, "usage: applygate scan --merge [--json] FILE...")
+			return 2
+		}
+		return mergeShares(fs.Args(), *asJSON, stdout, stderr)
+	}
+	if fs.NArg() != 0 || *days < 0 || *asJSON && !*share && *boundary {
+		fmt.Fprintln(stderr, "usage: applygate scan [--days N] [--dir DIR] [--boundary] [--all | --share [--json]]\n       applygate scan [--days N] [--dir DIR] --json\n       applygate scan --merge [--json] FILE...")
 		return 2
 	}
 	home, err := os.UserHomeDir()
@@ -67,7 +77,7 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 		since = time.Now().AddDate(0, 0, -*days)
 	}
 	env := hook.EnvMap()
-	rp := &replayer{env: env, full: *asJSON}
+	rp := &replayer{env: env, full: *asJSON && !*share}
 
 	// The session files are read in order by one goroutine; the calls are
 	// judged by several, since a verdict costs some 15 ms and a month of
@@ -115,7 +125,7 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 	// The boundary checks do not depend on the sessions: they run beside the
 	// reading. The JSON output is the judged calls and nothing else.
 	exposed := make(chan *scan.Exposure, 1)
-	if *asJSON {
+	if *asJSON && !*share {
 		exposed <- nil
 	} else {
 		go func() { exposed <- exposure(*boundary) }()
@@ -138,7 +148,7 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 	sum.Stats.Calls = n
 	sort.Sort(bySeq{sum.Rows, seqs})
 
-	if *asJSON {
+	if *asJSON && !*share {
 		enc := json.NewEncoder(stdout)
 		for _, r := range sum.Rows {
 			_ = enc.Encode(r)
@@ -146,6 +156,13 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	opt := scan.RenderOptions{Version: hook.Version, Days: *days, Home: home, All: *all}
+	if *share && *asJSON {
+		if err := sum.RenderShareJSON(stdout, opt); err != nil {
+			fmt.Fprintln(stderr, "applygate:", err)
+			return 1
+		}
+		return 0
+	}
 	if *share {
 		sum.RenderShare(stdout, opt)
 		return 0
@@ -310,4 +327,44 @@ func repoRoot(dir string) string {
 		}
 		d = up
 	}
+}
+
+// mergeShares adds up the --share --json reports of several machines.
+func mergeShares(files []string, asJSON bool, stdout, stderr io.Writer) int {
+	var reports []scan.ShareReport
+	for _, name := range files {
+		f, err := os.Open(name)
+		if err != nil {
+			fmt.Fprintln(stderr, "applygate:", err)
+			return 1
+		}
+		r, err := scan.ReadShare(f)
+		f.Close()
+		if err != nil {
+			fmt.Fprintf(stderr, "applygate: %s: %v\n", name, err)
+			return 1
+		}
+		// The window is checked here as well as in Merge, so that the
+		// message names the files and not their positions.
+		if len(reports) > 0 && r.Days != reports[0].Days {
+			fmt.Fprintf(stderr, "applygate: %s covers %s and %s covers %s; run every scan with the same --days\n",
+				name, scan.Window(r.Days), files[0], scan.Window(reports[0].Days))
+			return 1
+		}
+		reports = append(reports, r)
+	}
+	m, err := scan.Merge(reports)
+	if err != nil {
+		fmt.Fprintln(stderr, "applygate:", err)
+		return 1
+	}
+	if asJSON {
+		if err := m.RenderJSON(stdout); err != nil {
+			fmt.Fprintln(stderr, "applygate:", err)
+			return 1
+		}
+		return 0
+	}
+	m.RenderText(stdout)
+	return 0
 }

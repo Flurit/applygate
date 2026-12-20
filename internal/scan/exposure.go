@@ -217,93 +217,111 @@ func ShareReason(why string) string {
 // path, no repository, account or program name. It is what a person can send
 // to someone outside their organization.
 func (s Summary) RenderShare(w io.Writer, o RenderOptions) {
-	window := "every session kept"
-	if o.Days > 0 {
-		window = fmt.Sprintf("the last %d days", o.Days)
+	s.Share(o).writeText(w, nil)
+}
+
+// writeText writes a report as the text of --share; m is set when the
+// report is the sum of several machines (scan --merge).
+func (r ShareReport) writeText(w io.Writer, m *Merged) {
+	if m == nil {
+		fmt.Fprintf(w, "applygate %s scan summary, %s\n", r.Applygate, Window(r.Days))
+		fmt.Fprintln(w, r.Headline())
+	} else {
+		fmt.Fprintf(w, "applygate scan summary of %s machine%s, %s\n", num(m.Machines), plural(m.Machines), Window(r.Days))
+		fmt.Fprintln(w, r.headline(m.Machines))
 	}
-	fmt.Fprintf(w, "applygate %s scan summary, %s\n", o.Version, window)
 	fmt.Fprintln(w, "Counts only: no command, path, repository, account or program name is in this text.")
-
-	by := map[string]map[string]int{} // group -> verdict -> calls
-	for _, r := range s.Rows {
-		if by[r.Group] == nil {
-			by[r.Group] = map[string]int{}
+	if m != nil {
+		var vs []string
+		for _, kv := range topN(m.Versions, len(m.Versions)) {
+			vs = append(vs, fmt.Sprintf("%s (%s)", kv.k, num(kv.n)))
 		}
-		by[r.Group][string(r.Verdict)]++
-		by[r.Group][""]++
+		fmt.Fprintf(w, "\nmachines           %s; applygate %s\n", num(m.Machines), strings.Join(vs, ", "))
 	}
-	fmt.Fprintf(w, "\nsessions           %s (claude %s, codex %s)\n", num(s.Stats.Sessions["claude"]+s.Stats.Sessions["codex"]), num(s.Stats.Sessions["claude"]), num(s.Stats.Sessions["codex"]))
-	fmt.Fprintf(w, "tool calls         %s; judged %s; directory gone %s; decision failed %s\n", num(s.Stats.Calls), num(len(s.Rows)-by[GroupFailed][""]), num(s.Gone), num(by[GroupFailed][""]))
 
-	repos, covered := map[string]bool{}, 0
-	for _, r := range s.Rows {
-		repos[r.Repo] = repos[r.Repo] || r.NoConfig
+	fmt.Fprintf(w, "\nsessions           %s (claude %s, codex %s)\n", num(r.Sessions["claude"]+r.Sessions["codex"]), num(r.Sessions["claude"]), num(r.Sessions["codex"]))
+	fmt.Fprintf(w, "tool calls         %s; judged %s; directory gone %s; decision failed %s\n", num(r.ToolCalls), num(r.Judged), num(r.DirectoryGone), num(r.DecisionFailed))
+	if m == nil {
+		fmt.Fprintf(w, "repositories       %s, %s with a trusted config\n", num(r.Repositories), num(r.ReposTrustedConfig))
+	} else {
+		fmt.Fprintf(w, "repositories       %s, %s with a trusted config (summed: one used on two machines counts twice)\n", num(r.Repositories), num(r.ReposTrustedConfig))
 	}
-	for _, noConfig := range repos {
-		if !noConfig {
-			covered++
-		}
-	}
-	fmt.Fprintf(w, "repositories       %s, %s with a trusted config\n", num(len(repos)), num(covered))
 
-	all, protected := s.changes()
-	fmt.Fprintf(w, "\ninfrastructure     %s: block %s, ask %s, allow %s, saved plans %s\n", num(by[GroupInfra][""]+by[GroupPlan][""]),
-		num(by[GroupInfra]["block"]), num(by[GroupInfra]["ask"]), num(by[GroupInfra]["allow"]), num(by[GroupPlan][""]))
-	fmt.Fprintf(w, "  changes issued   %s, %s in a protected or unnamed environment\n", num(all), num(protected))
-	fmt.Fprintf(w, "guard files        %s: block %s, ask %s\n", num(by[GroupGuard][""]), num(by[GroupGuard]["block"]), num(by[GroupGuard]["ask"]))
+	in := r.Infrastructure
+	fmt.Fprintf(w, "\ninfrastructure     %s: block %s, ask %s, allow %s, saved plans %s\n", num(in.Total), num(in.Block), num(in.Ask), num(in.Allow), num(in.SavedPlans))
+	fmt.Fprintf(w, "  changes issued   %s, %s in a protected or unnamed environment\n", num(in.Changes), num(in.ChangesProtected))
+	fmt.Fprintf(w, "guard files        %s: block %s, ask %s\n", num(r.GuardFiles.Total), num(r.GuardFiles.Block), num(r.GuardFiles.Ask))
 
-	shell, asked, noCfg := 0, 0, 0
-	agents, reasons := map[string]int{}, map[string]int{}
-	for _, r := range s.Rows {
-		if r.Kind != "shell" {
-			continue
-		}
-		switch r.Group {
-		case GroupOther:
-			shell++
-		case GroupGeneral:
-			shell++
-			asked++
-			agents[r.Agent]++
-			reasons[ShareReason(r.Why)]++
-			if r.NoConfig {
-				noCfg++
-			}
-		}
-	}
+	sh := r.OtherShell
 	pct := 0
-	if shell > 0 {
-		pct = 100 * asked / shell
+	if sh.Total > 0 {
+		pct = 100 * sh.Ask / sh.Total
 	}
-	fmt.Fprintf(w, "other shell        %s: ask %s (%d%%), allow %s\n", num(shell), num(asked), pct, num(shell-asked))
-	if asked > 0 {
-		fmt.Fprintf(w, "  asks, no config  %s\n", num(noCfg))
-		fmt.Fprintf(w, "  asks by agent    claude %s, codex %s (an ask is a block on Codex)\n", num(agents["claude"]), num(agents["codex"]))
+	fmt.Fprintf(w, "other shell        %s: ask %s (%d%%), allow %s\n", num(sh.Total), num(sh.Ask), pct, num(sh.Allow))
+	if sh.Ask > 0 {
+		fmt.Fprintf(w, "  asks, no config  %s\n", num(sh.AsksNoConfig))
+		fmt.Fprintf(w, "  asks by agent    claude %s, codex %s (an ask is a block on Codex)\n", num(sh.AsksByAgent["claude"]), num(sh.AsksByAgent["codex"]))
 		fmt.Fprintln(w, "  asks by reason")
-		for _, kv := range topN(reasons, len(reasons)) {
+		for _, kv := range topN(sh.AsksByReason, len(sh.AsksByReason)) {
 			fmt.Fprintf(w, "    %8s  %s\n", num(kv.n), kv.k)
 		}
 	}
 
-	x := s.Exposure
-	switch {
-	case x == nil:
-	case x.Error != "":
-		fmt.Fprintln(w, "\nboundary           not checked")
+	if m != nil {
+		l := m.BoundaryLevels
+		fmt.Fprintf(w, "\nboundary levels    L0 %d, L1 %d, L2 %d, L3 %d; checks failed to run %d; not checked %d\n",
+			l["L0"], l["L1"], l["L2"], l["L3"], l["not_checked"], l["none"])
+	}
+	switch b := r.Boundary; {
+	case b == nil:
+	case !b.Checked:
+		if m == nil {
+			fmt.Fprintln(w, "\nboundary           not checked")
+		}
 	default:
 		audit := "credentials not audited"
-		if x.Audited {
-			audit = fmt.Sprintf("credentials audited: %s with no destructive path to production, %s with one, %s not checked, %s in no named environment", num(x.CredsOK), num(x.CredsFail), num(x.CredsUnchecked), num(x.CredsUnplaced))
+		if c := b.Credentials; c != nil {
+			audit = fmt.Sprintf("credentials audited: %s with no destructive path to production, %s with one, %s not checked, %s in no named environment", num(c.OK), num(c.Fail), num(c.Unchecked), num(c.Unplaced))
 		}
-		fmt.Fprintf(w, "\nboundary           L%d of L3; %s\n", min(max(x.Level, 0), 3), audit)
-		for lvl := 1; lvl <= 3; lvl++ {
-			n := map[string]int{}
-			for _, c := range x.Checks {
-				if c.Level == lvl {
-					n[c.Status]++
-				}
-			}
-			fmt.Fprintf(w, "  L%d checks        ok %d, attested %d, failed %d, not verified %d\n", lvl, n["ok"], n["attested"], n["FAIL"], n["not verified"])
+		if m == nil {
+			fmt.Fprintf(w, "\nboundary           L%d of L3; %s\n", b.Level, audit)
+		} else {
+			fmt.Fprintf(w, "boundary           lowest L%d of L3; %s\n", b.Level, audit)
+		}
+		for _, name := range []string{"L1", "L2", "L3"} {
+			c := b.Checks[name]
+			fmt.Fprintf(w, "  %s checks        ok %d, attested %d, failed %d, not verified %d\n", name, c.OK, c.Attested, c.Failed, c.NotVerified)
 		}
 	}
+}
+
+// Headline is the one sentence a reader of a shared summary needs: how
+// many infrastructure commands the agents issued, and how many applygate
+// would have stopped or asked about, plus changes to guard files.
+func (r ShareReport) Headline() string { return r.headline(1) }
+
+func (r ShareReport) headline(machines int) string {
+	when := "Across every session kept"
+	if r.Days > 0 {
+		when = fmt.Sprintf("In the last %d days", r.Days)
+	}
+	if machines > 1 {
+		when += fmt.Sprintf(" on %s machines", num(machines))
+	}
+	in := r.Infrastructure
+	var line string
+	if in.Total == 0 {
+		line = when + ", agents issued no infrastructure commands"
+	} else {
+		line = fmt.Sprintf("%s, agents issued %s infrastructure command%s: applygate would block %s and ask about %s",
+			when, num(in.Total), plural(in.Total), num(in.Block), num(in.Ask))
+	}
+	if g := r.GuardFiles; g.Total > 0 {
+		line += fmt.Sprintf("; %s call%s touched agent settings or applygate's own files, and it would block %s",
+			num(g.Total), plural(g.Total), num(g.Block))
+		if g.Ask > 0 {
+			line += fmt.Sprintf(" and ask about %s", num(g.Ask))
+		}
+	}
+	return line + "."
 }

@@ -777,6 +777,11 @@ func (a *analyzer) declare(name string, st *state, local bool) {
 }
 
 func (a *analyzer) assign(as *syntax.Assign, st *state, via []string, depth int) {
+	if st.allexport {
+		// set -a: a variable assigned while it is on stays exported after
+		// set +a, as in bash.
+		st.exported[as.Name.Value] = true
+	}
 	if as.Array != nil || as.Index != nil {
 		st.vars[as.Name.Value] = value{}
 		a.substitutionsIn(as, st, via, depth)

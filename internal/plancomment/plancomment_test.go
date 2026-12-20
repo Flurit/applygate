@@ -272,7 +272,7 @@ func checkHostile(t *testing.T, body string, in Input) {
 				t.Errorf("line %d has the character %U: %q", i+1, r, line)
 			}
 		}
-		rest := stripCode(line)
+		rest := stripCode(withoutOwnLink(line))
 		for _, bad := range []string{"@", "<script", "<img", "<b>", "http", "](", "![", "-->", "<!--", "###", "[ ]", "evil", "octocat", "::error", "| table", "onerror", "gnp", "applygate:plan-check", "applygate:run"} {
 			if strings.Contains(rest, bad) && !(bad == "###" && i == 0) {
 				t.Errorf("line %d has %q outside a code span: %q", i+1, bad, line)
@@ -409,7 +409,7 @@ func TestMessageThatQuotesPlanTextIsEscaped(t *testing.T) {
 	body := Render(in)
 	mustContain(t, body, `www\.example\.com`, `WWW\.Example\.org`, `https\:\/\/example\.com\/x`, "&lt;b&gt;")
 	for _, line := range strings.Split(body, "\n") {
-		rest := stripCode(line)
+		rest := stripCode(withoutOwnLink(line))
 		for _, bad := range []string{"www.example", "WWW.Example", "https://", "<b>", "@octocat", "](b)"} {
 			if strings.Contains(rest, bad) {
 				t.Errorf("%q is outside a code span and not escaped: %q", bad, line)
@@ -470,5 +470,28 @@ func TestRoutineReplaceIsNotGivenAsTheReason(t *testing.T) {
 	why, also := strings.Index(body, "**Why ask**"), strings.Index(body, "**Also found**")
 	if i := strings.Index(body, "1 resource replaced"); i < also || also < why {
 		t.Errorf("the routine replace is not under \"Also found\":\n%s", body)
+	}
+}
+
+// ownLink is the one link applygate writes itself, in the footer. The checks
+// that no link reaches the comment from the plan look past it, and only it.
+const ownLink = `<a href="` + AboutURL + `">applygate</a>`
+
+func withoutOwnLink(line string) string {
+	if strings.HasPrefix(line, "<sub>"+ownLink) {
+		return "<sub>applygate" + line[len("<sub>"+ownLink):]
+	}
+	return line
+}
+
+func TestFooterLinksToTheAboutPage(t *testing.T) {
+	for _, in := range []Input{
+		judge(t, realPlan(t, "create.show.json"), config.Standard),
+		{Key: "tfplan", Err: "no such file"},
+	} {
+		body := Render(in)
+		if strings.Count(body, "href=") != 1 || !strings.Contains(body, "\n<sub>"+ownLink+" ") {
+			t.Errorf("the footer does not hold the one link to %s:\n%s", AboutURL, body)
+		}
 	}
 }

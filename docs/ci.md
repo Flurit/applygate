@@ -295,6 +295,8 @@ job log.
 > - **critical** plan removes data protection (`protection-removed`)
 >   - `aws_db_instance.main: final snapshot skipped while it is being deleted`
 
+**Its footer** links to [pr-comment.md](pr-comment.md), a page for the reviewers who read it: what the verdicts mean and what to do about a block.
+
 **Which comment.** There is one comment for each plan a job judges, and later
 runs update it; a plan that is fixed turns its block into an allow in place.
 The comment is found by a hidden first line, a hash of:

@@ -25,7 +25,7 @@ applygate reads these config files. Unknown keys are rejected.
   - preflight switches set to `false`;
   - `wrappers` over a shell, engine or interpreter;
   - `approvals: true`, `unknown_dir: session_root`, `log_path`, the network checks and the model judge;
-  - `strict_shapes: false` and `plan_gate.engines`.
+  - `strict_shapes: false`, `coverage.databases: false` and `plan_gate.engines`.
 
   In a repository config they are ignored, and `doctor` says which. Under a managed install the same holds for the user config, and its `judge` and `plan_gate.engines` are ignored whatever they say.
 - **Path patterns.** A repository config's paths, including `**` patterns, are relative to its own directory. The user config's `**` patterns match anywhere.
@@ -44,6 +44,8 @@ approvals: false         # user config only: on agents that cannot show an ask p
 log_path: ~/.local/state/applygate/decisions.jsonl   # user config only
 strict_shapes: true      # in a protected environment, ask about a shell command that is not a plain list or pipeline of known programs in their exact shapes (docs/policy.md step 3); false only from the user config. Not set: the same, except in a repository with no config (see the notes)
 aliases: {tf: terraform} # user config only
+coverage:
+  databases: true        # judge database clients, ORM and migration tools (a preview); false only from the user config
 
 environments:            # any matching signal applies; the most protected match wins
   - name: prod
@@ -57,6 +59,7 @@ environments:            # any matching signal applies; the most protected match
       kube_contexts: ["prod-eks", "arn:aws:eks:*:123456789012:cluster/*"]   # kubectl and helm
       gcp_projects: ["acme-payments-prod"]    # gcloud
       azure_subscriptions: ["Payments Production"]   # az: subscription name or id
+      databases: ["*.prod.internal", "localhost:5433", "supabase://abcdefgh"]   # database clients, ORM and migration tools
 
 plan_gate:
   max_destroy: {protected: 0}   # -1 = unlimited; default 0 protected, unlimited otherwise
@@ -101,9 +104,49 @@ protected_resources: []         # address globs whose destroy/replace is critica
 
 A repository config, trusted or not, and a managed install both bring the full rule back for that repository. `applygate doctor` says which state applies in the current directory.
 
+**`coverage`** says which families of tools applygate judges beyond infrastructure, which is always covered. `databases` (on by default) covers database clients, ORM and migration tools ([policy.md](policy.md), "Databases"). Database coverage is a preview, newer than the infrastructure rules: every database decision says so in `applygate explain`. If it asks too often for your work, turn it off in the user config:
+
+```yaml
+coverage:
+  databases: false
+```
+
+Database tools are then judged as any other program, as in v0.10.0 and earlier: a plain `psql` call runs without a prompt, and a command that is not plain is asked about under strict shapes. Infrastructure commands are judged as before. A repository config may set `databases: true`, to turn coverage back on for that repository, but not `false`; under a managed install only the system config may turn it off.
+
 **Defaults.** Because the most protected matching environment wins, an environment that matches everything (`paths: ["**"]`) overrides every less protected one: `examples/**` → disposable plus `**` → standard makes the examples standard too. For a default, set `strict: false` and `default_tier` instead.
 
 `kube_contexts`, `gcp_projects` and `azure_subscriptions` match what a `kubectl` or `helm`, `gcloud` or `az` command targets, also when it comes through an MCP tool ([mcp.md](mcp.md)). The value is the one on the command line (`--context`, `--cluster` or `--server` for kubectl, `--kube-context` or `--kube-apiserver` for helm, `--project`, `--subscription`), else what the CLI's own local configuration selects: the current context of the kubeconfig named by `--kubeconfig`, `KUBECONFIG` or `~/.kube/config`; the configuration named by gcloud's `--configuration`; `CLOUDSDK_CORE_PROJECT` or that (else the active) gcloud configuration's `core/project`; the default subscription in `~/.azure/azureProfile.json` (name or id). These are local file reads, never a network call. As with every signal, the most protected match wins, so a `kubectl delete` run from a disposable directory against a protected cluster is judged protected, and the name hints apply too (`prod-eks` looks like production).
+
+`databases` match the database a database client, ORM or migration tool reaches. applygate reads it from:
+
+- the command line: a connection string, or `-h`/`--host`, `-p`/`--port` and the database name of `psql`, `mysql`, `mongosh`, `redis-cli`, `sqlcmd` and the others; the file of `sqlite3`;
+- the variables the tool reads, also when `dotenv -e FILE --` (dotenv-cli), `cross-env KEY=VALUE` or `set -a; . FILE` set them: `PGHOST`, `PGHOSTADDR`, `PGPORT`, `PGDATABASE` and `PGSERVICE` for the PostgreSQL tools, `MYSQL_HOST`, `DATABASE_URL`, `COCKROACH_URL`, `FLYWAY_URL`;
+- the tool's own configuration: the Prisma schema's `url` and `directUrl` (`env("NAME")` or a literal) and `prisma.config.ts`, the variables `drizzle.config` reads, `config/database.yml` for the Rails environment in use, `alembic.ini`, `flyway.conf`, `liquibase.properties`, the Supabase project linked in `supabase/.temp/project-ref`;
+- the `.env` files the tool loads: Prisma, Drizzle, Django, Alembic and the Node ORMs read `.env`, Rails with `dotenv` its `.env` files. A variable already in the environment wins, as dotenv does not override.
+
+Each target is written as `scheme://host:port/name`, with no user name or password, and with the scheme's default port when none is given (`postgres://db.internal:5432/app`). A pattern with no scheme matches the host, `host:port`, `host/name` or `host:port/name` (`*.prod.internal`, `db1:6432`, `db1/app`). With a scheme it matches the whole target (`postgres://*.internal/app`). A sqlite file is matched as a path, relative to this file. Hosted databases are written `supabase://PROJECT_REF`, `planetscale://DATABASE/BRANCH`, `neon://PROJECT/BRANCH` and `turso://DATABASE`.
+
+- **The most protected match wins,** as with every signal. A `DROP TABLE` sent from a disposable directory to a protected database is judged protected. A database never makes a directory less protected.
+- **Name hints apply** to the target and to settings that name an environment: `RAILS_ENV=production`, `DJANGO_SETTINGS_MODULE=app.settings.production`, `NODE_ENV`, `--env`. So `db.prod.internal` and `app_production` look like production with no `databases` entry.
+- **This machine is not trusted.** A database with no host is `localhost`, and `localhost` is matched like any other host. An SSH tunnel or `kubectl port-forward` makes a production database local, so list the local ports you forward to production (`localhost:5433`).
+- **A database file is in a directory,** and the file brings that directory's tier, as a state file does.
+- **An unknown database is protected.** That covers a host or connection string that cannot be resolved, a variable set by a secrets runner (`doppler run`, `op run`) or a development-environment runner (`direnv exec`, `mise exec`), a `.env` value that refers to another variable, and a file that names the database and that an earlier step of the same command writes.
+
+**An application repository** (`applygate init --for app`). The default config protects every directory no environment names, so in an application `pnpm dev`, `npm test` and `pnpm install` ask: they are not plain commands. `--for app` writes a config that turns this round. The repository is standard, so building, testing and running the code go ahead and a destroy asks. A database on another machine is protected:
+
+```yaml
+environments:
+  - name: remote-databases
+    tier: protected
+    match:
+      databases: ["*://*.*", "\\[*", "supabase://*", "neon://*", "planetscale://*", "turso://*", "pgservice://*"]
+  - name: app
+    tier: standard
+    match:
+      paths: ["**"]
+```
+
+`*://*.*` is any host with a dot in its name: `db.example.com`, an RDS, Neon or MongoDB Atlas endpoint, an IPv4 address. `\[*` is an IPv6 address. The rest are the hosted databases and PostgreSQL service names. `localhost`, a Unix socket and a sqlite file stay standard, and so does a Docker Compose service name such as `db`, which has no dot. Add your production hosts if they do not fit, and the local ports you tunnel to production (`localhost:5433`). Name hints still apply, so a host or path with `prod` in it is protected. Package scripts are followed, so `pnpm db:push` is judged by the command its script runs and the database that command reaches ([limits.md](limits.md#package-scripts)). Infrastructure commands run at the repository's tier too, so in this config `terraform destroy`, `aws s3 rb` or `kubectl delete` asks rather than being blocked. Protecting them (by path, or by `aws_profiles`, `kube_contexts` and the other targets) brings back the asks about commands the hook cannot see into, because a command that can run code it does not follow is judged at the most protected tier under the root. A repository that manages real infrastructure wants the default config.
 
 `unknown_dir` applies when the host reports only the session root and not the directory a command runs in (Codex 0.165.0; see [hosts.md](hosts.md)). `most_protected` (the default) judges the command at the most protected tier it could be in under the root: every environment whose `paths` could match a directory under the root, every environment with `workspaces`, `backends`, `aws_profiles` or `aws_accounts` matchers, and `strict`/`default_tier` for an unmatched directory ([policy.md](policy.md) step 4). `session_root` judges it at the root as if it ran there, which is what applygate v0.1.4 and earlier did. Only the user config can set `session_root`; a repository config may set `most_protected` to switch it back on, and any other value in a repository config is ignored. A `cd` or `-chdir` inside the command always wins over this setting.
 

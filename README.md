@@ -1,14 +1,14 @@
 # applygate
 
-**What can your coding agents reach in your cloud, and what have they already run?**
+**Stop coding agents from changing production without a person: infrastructure and databases, judged by where each command lands.**
 
 [![Release](https://img.shields.io/github/v/release/Flurit/applygate)](https://github.com/Flurit/applygate/releases)
 [![CI](https://github.com/Flurit/applygate/actions/workflows/ci.yml/badge.svg)](https://github.com/Flurit/applygate/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/Flurit/applygate)](LICENSE)
 
 - **Look first:** `applygate scan` reads the sessions Claude Code and Codex already recorded on your machine. It reports which cloud credentials an agent there can read, which infrastructure commands the agents issued, and what applygate would decide on each. It needs no hook and no config, runs nothing, and sends nothing ([a sample report](docs/sample-scan.md)).
-- **Then decide:** if agents issue infrastructure commands with credentials that can change production, applygate can check each command before it runs and answer **allow**, **ask** or **block**, with a reason the agent can act on. It covers Terraform, OpenTofu and Terragrunt, and the aws, gcloud, az, kubectl and helm CLIs.
-- **Who it is for:** teams that let Claude Code, Codex or another coding agent work in infrastructure repositories.
+- **Then decide:** applygate checks each command before it runs and answers **allow**, **ask** or **block**, with a reason the agent can act on. The answer depends on what the command does and on where it lands: the directory, workspace, backend, cloud account, cluster or database it reaches. It covers Terraform, OpenTofu and Terragrunt, and the aws, gcloud, az, kubectl and helm CLIs. It also covers database clients (psql, mysql, sqlite3, mongosh, redis-cli and others) and ORM and migration tools (Prisma, Drizzle, Rails, Django, Alembic and others), as a preview you can turn off ([config](docs/config.md)). So `prisma migrate reset` is blocked when `DATABASE_URL` points at production, even from a directory you marked disposable.
+- **Who it is for:** teams that let Claude Code, Codex or another coding agent work in repositories that can reach production infrastructure or databases.
 - **How:** it runs on your machine as the agent's pre-tool-call hook. Fixed rules decide, with no model involved by default, and nothing leaves your machine.
 - **No agents?** The same plan check runs in CI as a GitHub Action and comments on the pull request when a plan would destroy or replace a database. [See it on a demo pull request](https://github.com/Flurit/applygate-demo/pull/1), or [set it up](#beyond-agents).
 - **What it is not:** a sandbox. It catches mistakes and most injected instructions, but an agent that is set on getting around it and holds credentials that can write can still do damage. [What it does not protect against](#what-it-does-not-protect-against).
@@ -60,7 +60,7 @@ To tell someone else what a scan found without showing them your work, `applygat
 
 ```bash
 cd your-infra-repo
-applygate init                        # .applygate.yaml for this repository, hooks for Claude Code and Codex, a user config if you have none
+applygate init                        # .applygate.yaml for this repository, hooks for Claude Code, Codex and Gemini CLI, a user config if you have none
 applygate check "terraform -chdir=envs/prod destroy"
 ```
 
@@ -80,7 +80,7 @@ The plugin uses the `applygate` on your PATH, or downloads the release it pins a
 
 ## What it decides
 
-Every command is judged by the environment it targets. You map directories, workspaces, backends, AWS profiles, Kubernetes contexts, GCP projects and Azure subscriptions to a tier in `.applygate.yaml` ([config](docs/config.md)): **protected** for production, **standard** or **disposable**. Anything applygate cannot place counts as protected.
+Every command is judged by the environment it targets. You map directories, workspaces, backends, AWS profiles, Kubernetes contexts, GCP projects, Azure subscriptions and databases to a tier in `.applygate.yaml` ([config](docs/config.md)): **protected** for production, **standard** or **disposable**. Anything applygate cannot place counts as protected.
 
 | Command | Protected | Standard | Disposable |
 |---|---|---|---|
@@ -91,6 +91,9 @@ Every command is judged by the environment it targets. You map directories, work
 | A plan that only replaces resources that hold no data, such as a launch template or a task definition | block | allow | allow |
 | State changes: `state rm/mv/push`, `force-unlock`, `taint` | block | ask | ask |
 | Cloud deletes: `aws … delete-*`, `s3 rb`, `kubectl delete`, `helm uninstall` | block | ask | ask |
+| Database destroys: `DROP TABLE`, `TRUNCATE`, `DELETE` with no `WHERE`, `prisma migrate reset`, `rails db:drop`, `FLUSHALL` | block | ask | allow |
+| Database changes: migrations, `prisma db push`, other writes | ask | allow | allow |
+| SQL applygate cannot read: an interactive prompt, `$(…)` in a query, `\gexec` | ask | ask | allow |
 | Turning applygate off: skip-permission flags, editing hooks or applygate's files | block | block | block |
 | Git commands that rewrite files in a repository holding agent hook files (such as `.claude/settings.json`): `checkout BRANCH`, `pull`, `merge` | ask | ask | ask |
 | Commands it cannot resolve: `curl … \| bash`, `eval "$(curl …)"` | ask | ask | allow |
@@ -103,7 +106,7 @@ Every command is judged by the environment it targets. You map directories, work
 
 ### Why not a pattern matcher?
 
-applygate reads commands the way the shell does. It follows `cd`, variables, `bash -c`, `eval`, `sudo`, `xargs`, Makefiles, scripts and base64 payloads to find what actually runs, so `grep "terraform destroy"` is just a grep and a destroy hidden in base64 is still a destroy. In a protected environment it also asks about anything that is not a plain command, because only plain commands are fully understood.
+applygate reads commands the way the shell does. It follows `cd`, variables, `bash -c`, `eval`, `sudo`, `xargs`, Makefiles, package scripts, scripts and base64 payloads to find what actually runs, so `grep "terraform destroy"` is just a grep and a destroy hidden in base64 is still a destroy. In a protected environment it also asks about anything that is not a plain command, because only plain commands are fully understood.
 
 On 17 dangerous Terraform scenarios (our own set, so a demonstration, not a measure of coverage):
 
@@ -123,13 +126,14 @@ The hand-written policy also blocked harmless text like `git commit -m "never ru
 | Codex | Tested live | no: an ask is a block | the call runs |
 | GitHub Copilot CLI | Preview | yes | blocked; runs on a timeout |
 | Cursor | Preview | no: an ask is a block | blocked |
-| Gemini CLI | Preview | no: an ask is a block | the call runs |
+| Gemini CLI | Tested with a scripted model | no: an ask is a block | the call runs |
 | Windsurf (Cascade) | Preview | no: an ask is a block | the call runs |
 | Devin (shell commands only) | Preview | no: an ask is a block | the call runs |
 | OpenCode | Preview | no: an ask is a block | blocked; runs if the plugin fails to load |
 | Cline | Preview | no: an ask is a block (it cancels the task) | blocked; runs on a timeout or a missing hook script |
 
-- **`applygate init`** installs the hooks for Claude Code and Codex.
+- **`applygate init`** installs the hooks for Claude Code, Codex and Gemini CLI.
+- **Gemini CLI** was tested inside Gemini CLI 0.74.1 with the model's replies scripted, so no real model was involved: the hook fires, blocks and fails as [docs/hosts.md](docs/hosts.md) says ([the script](review/agent-trial/gemini-scripted/run.sh)). It runs hooks only in trusted folders.
 - **Preview** hooks follow each agent's documentation but have not been tested inside the agent. Install one with `applygate hook install --agent NAME`. To check it works, ask the agent to run `terraform destroy -auto-approve` in an empty directory: it should be blocked.
 - **On agents that cannot ask,** a person can allow one stopped call with `applygate approve ID`. This is off by default, because an agent on the same machine can reach your terminal too ([policy](docs/policy.md)).
 - **On agents where the call runs if applygate cannot start,** keep the agent's own sandbox and approval settings on as a second line.
@@ -185,11 +189,12 @@ applygate makes no network calls by default, and logs decisions locally with sec
 ## Docs
 
 - [Where it fits](docs/where-it-fits.md): next to pipelines, plan-only credentials, Sentinel and OPA, and who does not need it
+- [Audit controls](docs/compliance.md): what applygate gives as evidence for SOC 2 and ISO 27001 change and access controls, and what it does not
 - [Install](docs/install.md): installer, Homebrew, aqua and mise, Go, signature checks, the Claude Code plugin
 - [Configuration](docs/config.md) and [policy rules](docs/policy.md)
 - [Commands](docs/commands.md), [scan](docs/scan.md), [a sample scan report](docs/sample-scan.md)
-- [Agents](docs/hosts.md), [MCP servers](docs/mcp.md), [CI](docs/ci.md), [running alongside dcg](docs/alongside-dcg.md)
-- [Limits](docs/limits.md), [ways past it found so far](docs/bypasses.md), [threat model](docs/threat-model.md), [what has been tested](docs/capabilities.md)
+- [Agents](docs/hosts.md), [MCP servers](docs/mcp.md), [CI](docs/ci.md), [running alongside dcg](docs/alongside-dcg.md), [in a template or example repository](docs/templates.md)
+- [Limits](docs/limits.md), [public incidents replayed](docs/replays.md), [ways past it found so far](docs/bypasses.md), [threat model](docs/threat-model.md), [what has been tested](docs/capabilities.md)
 - [What 175 bypasses taught us](https://flurit.ai/blog/stop-ai-agents-terraform-destroy?utm_source=applygate&utm_medium=oss&utm_campaign=readme): why a list of dangerous commands is not enough, on the Flurit blog
 - [Upgrading from an earlier release](docs/upgrading.md), [changelog](CHANGELOG.md), [roadmap](docs/roadmap.md)
 

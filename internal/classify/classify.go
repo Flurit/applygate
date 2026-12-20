@@ -159,6 +159,13 @@ type Action struct {
 	// UnitsUnknown is set when those units cannot be listed before the
 	// command runs (terragrunt stack run generates them).
 	UnitsUnknown bool `json:"-"`
+	// ReadsFile is the SQL file or script a database command was judged
+	// by. When an earlier step of the same command writes it, what is on
+	// disk now is not what runs (Invocations).
+	ReadsFile string `json:"-"`
+	// DB is what a database command says about the database it reaches
+	// (ResolveDatabase).
+	DB *DBTarget `json:"-"`
 }
 
 // Options configure classification.
@@ -180,6 +187,11 @@ type Options struct {
 	// relative path from there with a guard file's name may then be one.
 	UnknownCwd bool
 	Cwd        string
+	// NoDatabases turns the database rules off (coverage.databases: false
+	// in the user or system config): database tools are then judged as any
+	// other program, and package script names are not read for database
+	// resets.
+	NoDatabases bool
 }
 
 // relGuard reports whether rel, written from dir, may be a guard file the
@@ -283,6 +295,24 @@ func Invocations(res *shell.Result, opt Options) []Action {
 		acts := invocation(inv, opt)
 		for i := range acts {
 			a := &acts[i]
+			// A SQL file or script that an earlier step writes: what runs is
+			// not what is on disk now.
+			if f := a.ReadsFile; f != "" && sqlRank(a.Class) < sqlRank(Dynamic) && (slices.Contains(written, writtenUnknown) || writtenAt(written, f)) {
+				a.Class, a.Why = Dynamic, a.Engine+" runs "+f+", which an earlier step of this command writes"
+			}
+			// A file the database target is read from (.env, the Prisma
+			// schema, database.yml) that an earlier step writes: the
+			// database is not the one the file names now.
+			if a.DB != nil {
+				for _, f := range a.DB.Files {
+					if slices.Contains(written, writtenUnknown) || writtenAt(written, f) {
+						d := *a.DB
+						d.Unknown = f + ", which names the database, is written by an earlier step of this command"
+						a.DB = &d
+						break
+					}
+				}
+			}
 			if isEngine(a.Engine) && a.Dir != "" {
 				a.InstalledEarlier, a.InitEarlier = installed[a.Dir], initial[a.Dir]
 			}
@@ -596,6 +626,15 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 			}
 		}
 	}
+	// A database client, ORM or migration tool, directly or through a
+	// runner (npx prisma, bundle exec rails, python manage.py). A runner
+	// the analysis followed into a package.json script is judged by the
+	// script's own commands.
+	if !opt.NoDatabases && (!inv.Followed || dbTools[name]) {
+		if a, ok := databaseActions(base, name, args, inv); ok {
+			return append(out, a)
+		}
+	}
 	if e, ok := engines[name]; ok {
 		a := base
 		a.Engine = e
@@ -671,7 +710,7 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 				return append(out, a)
 			}
 		}
-		if t := destructiveTarget(args); t != "" {
+		if t := destructiveTarget(args, opt); t != "" {
 			a := base
 			a.Class, a.Why = UnknownWrapper, "wrapper target "+t+" looks destructive and its body is not analyzed"
 			out = append(out, a)
@@ -679,7 +718,7 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 		return out
 	case "make", "gmake":
 		// Reached only when the Makefile or target could not be read.
-		if t := destructiveTarget(args); t != "" {
+		if t := destructiveTarget(args, opt); t != "" {
 			a := base
 			a.Class, a.Why = UnknownWrapper, "make target "+t+" looks destructive and its recipe could not be read"
 			out = append(out, a)
@@ -698,7 +737,7 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 
 	if strings.Contains(inv.Args[0].Text, "/") {
 		// A script we could not read (the analyzer follows readable ones).
-		if t := destructiveTarget([]shell.Word{{Text: shell.ProgName(inv.Args[0].Text), Resolved: true}}); t != "" {
+		if t := destructiveTarget([]shell.Word{{Text: shell.ProgName(inv.Args[0].Text), Resolved: true}}, opt); t != "" {
 			a := base
 			a.Class, a.Why = UnknownWrapper, "script "+inv.Args[0].Text+" looks destructive and could not be read"
 			out = append(out, a)

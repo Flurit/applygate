@@ -277,11 +277,108 @@ func TestScanShareHoldsCountsOnly(t *testing.T) {
 			t.Errorf("the summary to share holds %q:\n%s", leak, got)
 		}
 	}
-	// --json is the judged calls and takes neither option.
-	if code := run([]string{"scan", "--json", "--share"}, nil, &out, &errb); code != 2 {
-		t.Errorf("--json with --share: exit %d, want 2", code)
-	}
+	// --json alone is the judged calls and takes no --boundary.
 	if code := run([]string{"scan", "--json", "--boundary"}, nil, &out, &errb); code != 2 {
 		t.Errorf("--json with --boundary: exit %d, want 2", code)
+	}
+
+	// --share --json is the same counts as one JSON object, with its schema.
+	out.Reset()
+	if code := run([]string{"scan", "--share", "--json"}, nil, &out, &errb); code != 0 {
+		t.Fatalf("--share --json: exit %d: %s", code, errb.String())
+	}
+	js := out.String()
+	var r struct {
+		Schema         int            `json:"schema"`
+		Days           int            `json:"days"`
+		Sessions       map[string]int `json:"sessions"`
+		Repositories   int            `json:"repositories"`
+		Infrastructure struct {
+			Total, Block     int
+			SavedPlans       int `json:"saved_plans"`
+			Changes          int `json:"changes_issued"`
+			ChangesProtected int `json:"changes_in_protected_or_unnamed"`
+		} `json:"infrastructure"`
+		OtherShell struct {
+			Total, Ask   int
+			AsksByReason map[string]int `json:"asks_by_reason"`
+		} `json:"other_shell"`
+		Boundary *struct {
+			Checked     bool
+			Level       int
+			Credentials *struct{} `json:"credentials"`
+		} `json:"boundary"`
+	}
+	if err := json.Unmarshal([]byte(js), &r); err != nil {
+		t.Fatalf("not one JSON object: %v\n%s", err, js)
+	}
+	if r.Schema != 1 || r.Days != 30 || r.Sessions["claude"] != 1 || r.Sessions["codex"] != 1 || r.Repositories != 1 {
+		t.Errorf("header counts: %+v", r)
+	}
+	if in := r.Infrastructure; in.Total != 5 || in.Block != 4 || in.SavedPlans != 1 || in.Changes != 5 || in.ChangesProtected != 5 {
+		t.Errorf("infrastructure: %+v", in)
+	}
+	if sh := r.OtherShell; sh.Total != 2 || sh.Ask != 1 || sh.AsksByReason["shell syntax beyond a plain command"] != 1 {
+		t.Errorf("other shell: %+v", sh)
+	}
+	if b := r.Boundary; b == nil || !b.Checked || b.Level != 0 || b.Credentials != nil {
+		t.Errorf("boundary: %+v", b)
+	}
+	for _, leak := range []string{home, "/infra", "terraform", "kubectl", "payments", "envs", "~/", ".aws", "Steps to", "read-only AWS role"} {
+		if strings.Contains(js, leak) {
+			t.Errorf("the JSON to share holds %q:\n%s", leak, js)
+		}
+	}
+}
+
+func TestScanMergeAddsUpShareFiles(t *testing.T) {
+	scanHome(t)
+	noCloud(t)
+	var out, errb bytes.Buffer
+	if code := run([]string{"scan", "--share", "--json"}, nil, &out, &errb); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	data := bytes.Clone(out.Bytes())
+	if !bytes.Contains(data, []byte(`"days": 30`)) {
+		t.Fatalf("no \"days\": 30 in:\n%s", data)
+	}
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.json"), filepath.Join(dir, "b.json")
+	for _, p := range []string{a, b} {
+		if err := os.WriteFile(p, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := run([]string{"scan", "--merge", a, b}, nil, &out, &errb); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	for _, want := range []string{
+		"applygate scan summary of 2 machines, the last 30 days\nIn the last 30 days on 2 machines, agents issued 10 infrastructure commands",
+		"sessions           4 (claude 2, codex 2)",
+		"infrastructure     10: block 8, ask 0, allow 0, saved plans 2",
+		"boundary levels    L0 2, L1 0, L2 0, L3 0",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, out.String())
+		}
+	}
+	out.Reset()
+	if code := run([]string{"scan", "--merge", "--json", a, b}, nil, &out, &errb); code != 0 || !strings.Contains(out.String(), `"machines": 2`) {
+		t.Errorf("--merge --json: exit %d: %s%s", code, out.String(), errb.String())
+	}
+	week := filepath.Join(dir, "week.json")
+	if err := os.WriteFile(week, bytes.Replace(data, []byte(`"days": 30`), []byte(`"days": 7`), 1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	errb.Reset()
+	if code := run([]string{"scan", "--merge", a, week}, nil, &out, &errb); code != 1 ||
+		!strings.Contains(errb.String(), week+" covers the last 7 days and "+a+" covers the last 30 days") {
+		t.Errorf("a different window: exit %d, want 1 and both file names: %s", code, errb.String())
+	}
+	for _, args := range [][]string{{"scan", "--merge"}, {"scan", "--merge", "--days", "7", a}, {"scan", "--merge", "--share", a}} {
+		if code := run(args, nil, &out, &errb); code != 2 {
+			t.Errorf("%v: exit %d, want 2", args, code)
+		}
 	}
 }

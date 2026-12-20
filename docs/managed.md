@@ -28,7 +28,7 @@ It is supported on macOS and Linux. Windows is not supported yet, because applyg
 | Codex | `/etc/codex/requirements.toml` | not written: the install prints a snippet to add, since that file is the organisation's policy |
 
 **Where these come from:**
-- **Claude Code:** the managed settings keys and directories are from the Claude Code docs, read 2026-11-03. The docs say user, project and `--settings` values cannot override a managed key, and only a managed `disableAllHooks` turns managed hooks off. This is not tested live yet. Whether `claude --bare` or `CLAUDE_CODE_SIMPLE` skip managed hooks is not documented; the hook blocks an agent that starts a nested session that way.
+- **Claude Code:** the managed settings keys and directories are from the Claude Code docs, read 2026-11-03. The docs say user, project and `--settings` values cannot override a managed key, and only a managed `disableAllHooks` turns managed hooks off. On Linux with Claude Code 2.1.352 (2026-12-18), with the install made for real in a private mount namespace ([review/agent-trial/managed-namespace/run.sh](../review/agent-trial/managed-namespace/run.sh)): Claude Code read the drop-in, its hook blocked a destroy and allowed a plan, and with `--exclusive` a project hook did not run, while without it the same hook did. The agent ran as root, so this does not show what an ordinary agent user can change; `disableBypassPermissionsMode`, macOS and the `--bare` and `CLAUDE_CODE_SIMPLE` questions are not tested. Whether `claude --bare` or `CLAUDE_CODE_SIMPLE` skip managed hooks is not documented; the hook blocks an agent that starts a nested session that way.
 - **Codex:** the `requirements.toml` keys are from the Codex docs, read 2026-11-03, partly as a summary. The printed snippet is not tested live; check it against the Codex docs before deploying it.
 
 ## What changes for the person
@@ -51,7 +51,7 @@ It is supported on macOS and Linux. Windows is not supported yet, because applyg
   ```
 
   `TG_TF_PATH` is held to the same rule, and so is the `aws` CLI that `preflight.live_identity` runs (`plan_gate.engines.aws`). `plan_gate.engines` in the user config is ignored under a managed install.
-- **Upgrading:** run `/usr/bin/sudo /path/to/verified/applygate install --managed` with the new release, verified as in [install.md](install.md), by its full path. It replaces the managed binary and keeps the system config and trust store.
+- **Upgrading:** run `/usr/bin/sudo /path/to/verified/applygate install --managed` with the new release, verified as in [install.md](install.md), by its full path. It replaces the managed binary and keeps the system config and trust store. An install made with `--exclusive` stays exclusive: a later `install --managed` without the flag keeps `allowManagedHooksOnly` and says so, so an upgrade cannot turn user and project hooks back on. To leave exclusive mode, run `uninstall --managed` without `--purge`, so the system config and trust store stay, then `install --managed` without `--exclusive`, again by the full path of a verified binary.
 
 ## Removing it
 

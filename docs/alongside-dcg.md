@@ -1,6 +1,6 @@
 # Running applygate alongside dcg
 
-[dcg (Destructive Command Guard)](https://github.com/Dicklesworthstone/destructive_command_guard) is the widely used general hook that blocks destructive shell, git and filesystem commands before a coding agent runs them. applygate is for one narrower job: an agent that holds credentials that can change infrastructure. With their default settings the two cover different commands, and in Claude Code they can run side by side.
+[dcg (Destructive Command Guard)](https://github.com/Dicklesworthstone/destructive_command_guard) is the widely used general hook that blocks destructive shell, git and filesystem commands before a coding agent runs them. applygate is for one narrower job: an agent that holds credentials that can change infrastructure or databases. With their default settings the two cover different commands, and in Claude Code they can run side by side.
 
 This page is about Claude Code. Other agents combine hooks in their own ways; check that agent's documentation.
 
@@ -11,7 +11,8 @@ This page is about Claude Code. Other agents combine hooks in their own ways; ch
 | Recursive `rm` outside temporary directories, git commands that lose uncommitted work, rewrite history or destroy stashes (`git reset --hard`), `mkfs` and other disk tools | blocks | only where they touch a state file or a guard file |
 | `terraform destroy`, an apply without a saved plan, state surgery, a saved plan that destroys a database | not by default (the `infrastructure.terraform` pack is opt-in) | blocks in a protected directory |
 | aws, gcloud, az, kubectl and helm deletes | not by default (the cloud and Kubernetes packs are opt-in) | blocks or asks, by tier |
-| Database, Docker and other non-infrastructure tools | opt-in packs | not covered |
+| Database clients, ORM and migration tools (`DROP TABLE`, `prisma migrate reset`, `rails db:drop`) | not by default (the database packs are opt-in) | blocks or asks, by tier and by the database the command reaches (a preview; the user config can turn it off) |
+| Docker and other tools that do not change infrastructure or databases | opt-in packs | not covered |
 
 dcg's coverage is from its README, read on 8 December 2026 at v0.18.1. If you turn on dcg's Terraform or cloud packs, both hooks may deny the same command. That is harmless; the call is denied either way.
 

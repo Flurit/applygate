@@ -361,8 +361,12 @@ func details(rs []reason) string {
 	return b.String()
 }
 
+// AboutURL is the page a reader of the comment reaches from its footer: what
+// the verdicts mean and what to do next.
+const AboutURL = "https://github.com/Flurit/applygate/blob/main/docs/pr-comment.md"
+
 func footer(in Input) string {
-	s := "<sub>applygate"
+	s := `<sub><a href="` + AboutURL + `">applygate</a>`
 	if versionRe.MatchString(in.Version) {
 		s += " " + in.Version
 	}

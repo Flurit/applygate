@@ -51,17 +51,20 @@ Usage:
                                       trusted, or one changed since, is not read and every directory is protected
   applygate approve [ID]               allow one call an agent was stopped on because it could not ask you;
                                       without ID, list the pending requests (a person at a terminal only)
-  applygate scan [--days N] [--dir DIR] [--boundary] [--all | --share | --json]
+  applygate scan [--days N] [--dir DIR] [--boundary] [--all | --share [--json] | --json]
                                       what your agents can reach, and what applygate would decide on the calls
                                       Claude Code and Codex already made, read from their session files: no hook
                                       needed, nothing is run. --boundary also asks the cloud what the credentials
-                                      here can do; --share prints counts only, to send to someone else
+                                      here can do; --share prints counts only, to send to someone else (--json:
+                                      the same counts as one JSON object)
+  applygate scan --merge [--json] FILE...
+                                      add up the scan --share --json files of several machines
   applygate report [--log FILE]        summarize the decision log
   applygate suggest [--log FILE] [--root DIR] [--out FILE]
                                       propose a .applygate.yaml from the observe-mode log: environments
                                       from the directories and signals seen, asks and blocks to review
   applygate selftest [-v]              run the scenario pack against this binary
-  applygate init [--no-hooks] [--scope user|project]
+  applygate init [--no-hooks] [--scope user|project] [--template] [--for infra|app]
                                       write a starter .applygate.yaml, detect agents, install their hooks (user scope)
   /usr/bin/sudo /path/to/applygate install --managed [--exclusive]
                                       root-owned install the agent's user cannot change: binary, system
@@ -169,6 +172,15 @@ func cmdHook(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
+	}
+	if os.Getenv(hostinstall.TemplateEnv) == "1" && argv0() == "applygate" && hostinstall.UserHookInstalled(agent) {
+		// The template hook a repository committed, which runs the bare
+		// name from PATH: the user-scope hook judges this call, so
+		// answering here would run applygate twice. The variable alone is
+		// not enough, since a repository's settings or .env can set it for
+		// the agent and so for the user hook too; the user hook runs
+		// applygate by its absolute path, so its argv[0] never matches.
+		return 0
 	}
 	opt := hook.Options{UserConfig: config.UserPath(), Env: hook.EnvMap(), NoLog: *noLog}
 	if !*noLog {
@@ -564,6 +576,38 @@ plan_gate:
 # protected_resources: ["aws_instance.bastion", "module.data.*"]
 `
 
+// appStarterConfig is the starter config for an application repository
+// (init --for app): the code is standard, so builds, tests and dev servers
+// run, and any database on another machine is protected.
+const appStarterConfig = `# applygate config for an application repository. https://github.com/Flurit/applygate/blob/main/docs/config.md
+# A repository config can only add protection. Observe mode, on_error: allow,
+# strict: false and other settings that loosen it belong in each person's
+# user config (applygate doctor prints its path).
+version: 1
+environments:
+  # A database on another machine is protected: a host name with a dot
+  # (db.example.com, an RDS, Neon or Atlas endpoint), an IP address, or a
+  # hosted database. localhost, a Unix socket, a sqlite file and a Docker
+  # Compose service name such as "db" are not: add your production hosts
+  # here if they do not fit, and the local ports you tunnel to production
+  # (localhost:5433).
+  - name: remote-databases
+    tier: protected
+    match:
+      databases: ["*://*.*", "\\[*", "supabase://*", "neon://*", "planetscale://*", "turso://*", "pgservice://*"]
+  # The rest of the repository: code, tests and local databases. Destroying
+  # data asks; other changes run. A path or name with prod in it is still
+  # protected. Infrastructure commands run at this tier too: terraform
+  # destroy, aws s3 rb or kubectl delete asks rather than being blocked. A
+  # repository that manages real infrastructure wants "applygate init"
+  # without --for app, which protects it, at the cost that commands the hook
+  # cannot see into (pnpm dev, npm test) ask.
+  - name: app
+    tier: standard
+    match:
+      paths: ["**"]
+`
+
 const starterUserConfig = `# applygate user config. https://github.com/Flurit/applygate/blob/main/docs/config.md
 version: 1
 # Observe mode: decisions are logged but nothing is blocked. Run
@@ -585,8 +629,22 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	noHooks := fs.Bool("no-hooks", false, "write the config only; do not detect agents or install hooks")
 	scope := fs.String("scope", "user", "where to install the hooks: user (fires from any directory) or project (this directory's settings only)")
+	kind := fs.String("for", "infra", "infra (Terraform and cloud: every directory is protected unless an environment names it) or app (an application: the code is standard and remote databases are protected)")
+	template := fs.Bool("template", false, "for a template or example repository: write the config and the template hooks for "+strings.Join(hostinstall.TemplateAgents, ", ")+", which run applygate where it is installed and name no path on this machine (docs/templates.md)")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	starter := starterConfig
+	switch *kind {
+	case "infra":
+	case "app":
+		starter = appStarterConfig
+	default:
+		fmt.Fprintf(stderr, "--for must be infra or app, not %q\n", *kind)
+		return 2
+	}
+	if *template {
+		return initTemplate(starter, stdout, stderr)
 	}
 	if *scope != "user" && *scope != "project" {
 		fmt.Fprintf(stderr, "--scope must be user or project, not %q\n", *scope)
@@ -604,7 +662,7 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 1
 	} else {
-		_, werr := f.WriteString(starterConfig)
+		_, werr := f.WriteString(starter)
 		if cerr := f.Close(); werr != nil || cerr != nil {
 			fmt.Fprintln(stderr, "could not write", config.FileName)
 			return 1
@@ -651,7 +709,7 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		agents = append(agents, a)
 	}
 	if *scope == "user" && len(agents) > 0 {
-		fmt.Fprintln(stdout, "installing the hooks at user scope (~/.claude/settings.json, ~/.codex/hooks.json): a project-scope hook is loaded only when the agent is launched from this directory, a user-scope hook fires from any directory of any repository. Repositories without a .applygate.yaml are judged by the user config or the defaults (enforce, strict); there, a command that is not plain is asked about only when it names an infrastructure tool or a guard file. Use --scope project for a hook that lives in this repository only.")
+		fmt.Fprintln(stdout, "installing the hooks at user scope (~/.claude/settings.json, ~/.codex/hooks.json, ~/.gemini/settings.json): a project-scope hook is loaded only when the agent is launched from this directory, a user-scope hook fires from any directory of any repository. Repositories without a .applygate.yaml are judged by the user config or the defaults (enforce, strict); there, a command that is not plain is asked about only when it names an infrastructure tool or a guard file. Use --scope project for a hook that lives in this repository only.")
 	}
 	rc := 0
 	for _, a := range agents {
@@ -660,7 +718,9 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		}
 		if *scope == "user" {
 			if rel, err := hostinstall.SettingsPath(a, "project"); err == nil {
-				if b, err := os.ReadFile(rel); err == nil && hostinstall.SettingsHasApplygate(b) {
+				if b, err := os.ReadFile(rel); err == nil && hostinstall.SettingsTemplateOnly(b) {
+					fmt.Fprintf(stdout, "note: %s holds this repository's template hook; it leaves each call to the user-scope hook, so applygate runs once\n", rel)
+				} else if err == nil && hostinstall.SettingsHasApplygate(b) {
 					fmt.Fprintf(stdout, "note: %s also has a project-scope applygate hook; both will run here. Remove one with: applygate hook remove --agent %s --scope project\n", rel, a)
 				}
 			}
@@ -789,3 +849,49 @@ func strictShapesState(cfg *config.Config) string {
 	}
 	return "in a protected tier, every command that is not a plain list or pipeline of known programs is asked about (docs/policy.md)"
 }
+
+// initTemplate writes what a template or example repository commits: the
+// starter config, if there is none, and the template hooks at project scope.
+// It installs nothing on this machine and writes no user config.
+func initTemplate(starter string, stdout, stderr io.Writer) int {
+	if _, err := os.Lstat(config.FileName); err == nil {
+		fmt.Fprintf(stdout, "keeping the existing %s\n", config.FileName)
+	} else if f, err := os.OpenFile(config.FileName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	} else {
+		_, werr := f.WriteString(starter)
+		if cerr := f.Close(); werr != nil || cerr != nil {
+			fmt.Fprintln(stderr, "could not write", config.FileName)
+			return 1
+		}
+		fmt.Fprintf(stdout, "wrote %s. Edit the environments to match the template.\n", config.FileName)
+	}
+	for _, a := range hostinstall.TemplateAgents {
+		if r := hostinstall.InstallTemplate(a, stdout, stderr); r != 0 {
+			return r
+		}
+	}
+	fmt.Fprint(stdout, templateReadme)
+	return 0
+}
+
+// templateReadme is what init --template asks the author to tell the
+// people who use the template.
+const templateReadme = `
+Commit .applygate.yaml, .claude/settings.json, .codex/hooks.json and .gemini/settings.json.
+Where applygate is installed, the hooks run it; where it is not, calls run and Claude Code
+and Gemini CLI say once per session that they were not checked. Add to the README:
+
+  This repository comes with applygate, which stops coding agents from changing production
+  without a person (https://github.com/Flurit/applygate). To turn it on:
+    1. install applygate (https://github.com/Flurit/applygate#install-the-hook);
+    2. read .applygate.yaml, then run "applygate trust" in this repository;
+    3. optionally, run "applygate hook install --agent claude --scope user" (or codex, gemini):
+       that hook covers your other repositories too, and blocks calls if applygate goes missing.
+
+See docs/templates.md.
+`
+
+// argv0 is the name this process was started by; tests replace it.
+var argv0 = func() string { return os.Args[0] }

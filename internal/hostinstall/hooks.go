@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -116,9 +117,12 @@ func entryCommands(e any) []string {
 var ownEntry = regexp.MustCompile(`^(?:"([^"]+)"|(\S+)) hook ([a-z-]+)$`)
 
 // isApplygateEntry reports whether a hook entry is one applygate wrote: its
-// command is exactly the one hook install writes. Another tool's entry that
-// merely mentions applygate is left alone.
+// command is exactly the one hook install writes, or the template hook.
+// Another tool's entry that merely mentions applygate is left alone.
 func isApplygateEntry(e any) bool {
+	if isTemplateEntry(e) {
+		return true
+	}
 	for _, c := range entryCommands(e) {
 		m := ownEntry.FindStringSubmatch(strings.TrimSpace(c))
 		if m == nil {
@@ -206,6 +210,8 @@ func launchDirChecks(cwd string, userHas map[string]bool) []launchDirCheck {
 				agent, dir, agent, agent, agent, dir)})
 		case dir != cwd:
 			out = append(out, launchDirCheck{msg: fmt.Sprintf("%s: user-scope hook covers this directory (the project hook in %s is not loaded from here)", agent, dir)})
+		case userHas[agent] && templateOnly(filepath.Join(dir, rel)):
+			out = append(out, launchDirCheck{msg: fmt.Sprintf("%s: the template hook in %s leaves each call to the user-scope hook, so applygate runs once per tool call", agent, filepath.Join(dir, rel))})
 		case userHas[agent]:
 			out = append(out, launchDirCheck{msg: fmt.Sprintf(
 				"%s: both a project hook (%s) and a user-scope hook are installed, so applygate runs twice per tool call here; remove one with: applygate hook remove --agent %s --scope project",
@@ -223,7 +229,7 @@ func hasUserHook(agent string) bool {
 		return false
 	}
 	b, err := os.ReadFile(p)
-	return err == nil && SettingsHasApplygate(b)
+	return err == nil && settingsHasDirect(b)
 }
 
 // claudeMatcher is the PreToolUse matcher hook install writes for Claude
@@ -236,6 +242,7 @@ const claudeMatcher = "*"
 type hookScan struct {
 	applygateBins []string // command binaries of applygate entries
 	matchers      []string // matchers of applygate entries
+	templates     int      // template hook entries (their matchers are in matchers)
 	unrecognised  []string // short summaries of entries applygate did not install
 }
 
@@ -248,7 +255,11 @@ func scanHooks(b []byte) (hookScan, bool) {
 	for event, list := range hookLists(doc) {
 		for _, e := range list {
 			if isApplygateEntry(e) {
-				s.applygateBins = append(s.applygateBins, entryBinary(e))
+				if isTemplateEntry(e) {
+					s.templates++
+				} else {
+					s.applygateBins = append(s.applygateBins, entryBinary(e))
+				}
 				m, _ := e.(map[string]any)
 				matcher, _ := m["matcher"].(string)
 				s.matchers = append(s.matchers, matcher)
@@ -343,8 +354,15 @@ func DoctorHooks(wd string, stdout io.Writer, say func(bool, string, ...any), fa
 						say(false, "%s hook still calls the pre-rename seatbelt binary, which v0.6.0 no longer ships, so the hook fails; run: applygate hook install --agent %s --scope %s", agent, agent, scope)
 					}
 				}
-			} else if agent == "codex" {
+			} else if agent == "codex" && scan.templates == 0 {
 				say(false, "codex settings %s has no applygate hook entry (run: applygate hook install --agent codex)", p)
+			}
+			if scan.templates > 0 {
+				if len(bins) == 0 {
+					found++
+					where = append(where, agent+" ("+p+", template hook)")
+				}
+				doctorTemplate(agent, p, say, fail)
 			}
 			if agent == "claude" {
 				for _, m := range scan.matchers {
@@ -353,7 +371,7 @@ func DoctorHooks(wd string, stdout io.Writer, say func(bool, string, ...any), fa
 					}
 				}
 			}
-			if agent == "codex" && len(bins) > 0 {
+			if agent == "codex" && (len(bins) > 0 || scan.templates > 0) {
 				cfgToml, _ := os.ReadFile(codexConfigPath())
 				for _, st := range codexHookTrust(p, b, cfgToml) {
 					switch st.State {
@@ -395,4 +413,24 @@ func orNone(s string) string {
 		return "(none)"
 	}
 	return s
+}
+
+// templateOnly reports whether the settings file at path holds only the
+// template hook among applygate's entries.
+func templateOnly(path string) bool {
+	b, err := os.ReadFile(path)
+	return err == nil && SettingsTemplateOnly(b)
+}
+
+// doctorTemplate reports a template hook: it runs applygate from the
+// agent's PATH, and lets calls run unchecked where applygate is missing.
+func doctorTemplate(agent, path string, say func(bool, string, ...any), fail func(string, ...any)) {
+	switch bin, err := exec.LookPath("applygate"); {
+	case UserHookInstalled(agent):
+		say(true, "%s: %s holds the template hook, which leaves each call to your user-scope applygate hook", agent, path)
+	case err != nil:
+		fail("%s: %s holds the template hook, and applygate is not on PATH, so it lets every call run unchecked. Install applygate, then run: applygate init (or applygate hook install --agent %s --scope user)", agent, path, agent)
+	default:
+		say(false, "%s: %s holds the template hook, which runs %s from PATH and lets calls run unchecked if applygate is not on the agent's PATH. For a hook that never lets a call through unchecked, run: applygate hook install --agent %s --scope user", agent, path, bin, agent)
+	}
 }

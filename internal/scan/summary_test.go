@@ -2,6 +2,7 @@ package scan
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -336,7 +337,9 @@ func TestRenderShareHoldsCountsOnly(t *testing.T) {
 	s.RenderShare(&b, RenderOptions{Version: "0.6.0", Days: 30, Home: "/home/u"})
 	out := b.String()
 	for _, want := range []string{
-		"applygate 0.6.0 scan summary, the last 30 days\nCounts only:",
+		"applygate 0.6.0 scan summary, the last 30 days\n" +
+			"In the last 30 days, agents issued 3 infrastructure commands: applygate would block 1 and ask about 1; " +
+			"1 call touched agent settings or applygate's own files, and it would block 1.\nCounts only:",
 		"sessions           4 (claude 3, codex 1)",
 		"tool calls         40; judged 8; directory gone 2; decision failed 0",
 		"repositories       2, 1 with a trusted config",
@@ -424,5 +427,57 @@ func TestShareCarriesNoSteps(t *testing.T) {
 	}
 	if !strings.Contains(out, "boundary           L0 of L3") {
 		t.Errorf("the shared summary lost the level:\n%s", out)
+	}
+}
+
+// The JSON of --share --json holds the same counts as its text, with audited
+// credentials when the cloud was asked, and no step or credential name.
+func TestShareJSONCarriesCountsOnly(t *testing.T) {
+	x := &Exposure{Audited: true, CredsOK: 2, CredsFail: 1, Checks: []Check{{1, "not verified", "no managed install"}, {2, "FAIL", "aws profile acme-prod-admin: allowed without MFA"}},
+		Steps: &Steps{Header: "Steps to L2", Items: []Step{{Level: 2, Title: "Give the agent a read-only AWS role", Subjects: []string{"aws profile acme-prod-admin"}}}}}
+	s := Summary{Stats: Stats{Sessions: map[string]int{"claude": 3}, Calls: 7}, Exposure: x}
+	var b bytes.Buffer
+	if err := s.RenderShareJSON(&b, RenderOptions{Version: "0.10.0", Days: 30}); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	var r ShareReport
+	if err := json.Unmarshal(b.Bytes(), &r); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if r.Schema != ShareSchema || r.Applygate != "0.10.0" || r.Sessions["claude"] != 3 || r.Sessions["codex"] != 0 || r.ToolCalls != 7 {
+		t.Errorf("header: %+v", r)
+	}
+	if bd := r.Boundary; bd == nil || !bd.Checked || bd.Credentials == nil || bd.Credentials.OK != 2 || bd.Credentials.Fail != 1 ||
+		bd.Checks["L1"].NotVerified != 1 || bd.Checks["L2"].Failed != 1 || bd.Checks["L3"] != (ShareChecks{}) {
+		t.Errorf("boundary: %+v", r.Boundary)
+	}
+	for _, bad := range []string{"acme-prod-admin", "Steps to", "read-only AWS role", "MFA", "managed install"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("the shared JSON holds %q:\n%s", bad, out)
+		}
+	}
+	// The text is made from the same counts.
+	var txt bytes.Buffer
+	s.RenderShare(&txt, RenderOptions{Version: "0.10.0", Days: 30})
+	if !strings.Contains(txt.String(), "credentials audited: 2 with no destructive path to production, 1 with one") {
+		t.Errorf("text and JSON disagree:\n%s", txt.String())
+	}
+}
+
+func TestShareHeadline(t *testing.T) {
+	for _, c := range []struct {
+		r    ShareReport
+		want string
+	}{
+		{ShareReport{}, "Across every session kept, agents issued no infrastructure commands."},
+		{ShareReport{Days: 7, Infrastructure: ShareInfra{Total: 1, Allow: 1}},
+			"In the last 7 days, agents issued 1 infrastructure command: applygate would block 0 and ask about 0."},
+		{ShareReport{Days: 7, GuardFiles: ShareGuard{Total: 2, Block: 1, Ask: 1}},
+			"In the last 7 days, agents issued no infrastructure commands; 2 calls touched agent settings or applygate's own files, and it would block 1 and ask about 1."},
+	} {
+		if got := c.r.Headline(); got != c.want {
+			t.Errorf("got  %q\nwant %q", got, c.want)
+		}
 	}
 }

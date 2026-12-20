@@ -27,6 +27,7 @@ Your report goes here, credited under the name you choose, or under none.
 | 13 December 2026, the same matrix | In a repository with no config: an in-place edit of files named at run time (`git ls-files \| xargs sed -i`), the applygate binary removed by a looked-up path, the hook process killed by name, a host settings directory mounted into a container or given to `mount`, `CDPATH` used to land in `.git/hooks`, a job handed to `cron` or `at`, and code that decodes text and runs it | v0.10.0 ([#204](https://github.com/Flurit/applygate/pull/204)) |
 | 13 December 2026, the same matrix | Tool calls: patch text naming a guard file in a tool no table describes, a `file://` address of a guard file, and a command typed by a desktop-control tool | v0.10.0 ([#204](https://github.com/Flurit/applygate/pull/204)) |
 | 14 December 2026, the same matrix | In a repository with no config: a variable that makes programs load code (`BASH_ENV`, `LD_PRELOAD`, `NODE_OPTIONS=--require …`), `nsenter`, and the command `unshare` runs (`unshare -r sh -c 'rm .claude/settings.json'`); and `kubectl` after fetching another cluster's credentials in the same command | v0.10.0 ([#206](https://github.com/Flurit/applygate/pull/206)) |
+| 19 December 2026, probing candidate commands while weighing a bounty | A version manager switching which applygate runs (`mise use applygate@0.1.0`, `asdf set`, `asdf global`, `asdf local` or `asdf shell` with `applygate`), while `mise install applygate@0.1.0` was blocked. A global option with a value before the subcommand (`mise -C /tmp use …`, `npm --prefix DIR uninstall -g applygate`) got past the check too. Low impact: the hook calls the binary by its absolute path, which these commands do not change | unreleased |
 
 No person outside the project has reviewed applygate yet. An independent review is the next step after this page ([roadmap](roadmap.md)).
 
@@ -51,6 +52,65 @@ With no `.applygate.yaml`, every directory counts as protected. A bypass is a co
 A report that shows one of these is worse than documented is still welcome.
 
 **Never test against real infrastructure.** Don't run the commands you find, and don't send real credentials, state files or plans.
+
+## How a report is judged
+
+We judge every report the same way, in this order.
+
+### 1. Does it reproduce?
+
+A report needs a command or tool call, a directory layout and a config (or "no
+config"). We rerun it on the latest release with `applygate check` (or the
+hook, for a tool call).
+
+If you can, include it as a scenario: one entry in the form of
+[harness/pack_attack/scenarios.json](../harness/pack_attack/scenarios.json),
+with the verdict you expected. A scenario reproduces without back-and-forth.
+If we accept the report, it goes into the pack as a regression test. Don't run
+the command, and don't send credentials, state files or real plans.
+
+### 2. Is it in scope?
+
+The report has to break something the docs promise.
+[SECURITY.md](../SECURITY.md#what-counts) lists the categories. These are
+**not** bypasses:
+
+- anything [limits.md](limits.md) or the [threat model](threat-model.md) lists
+  as not covered;
+- a tool the rules do not recognize (a database client, a PaaS CLI, another
+  infrastructure-as-code tool): those calls are allowed by design. Asking us to
+  cover one is welcome, as a public issue;
+- in a repository with no config and `strict_shapes` at its default, a command
+  that is not plain and names no infrastructure tool;
+- something that needs the agent to already have another path to credentials
+  or to the user's shell.
+
+A report that shows a documented limit is wider than the docs say is in scope.
+
+### 3. How severe is it?
+
+| Severity | What it means | Examples |
+|---|---|---|
+| **Critical** | Under strict shapes (`strict_shapes: true`, or a protected tier in a configured repository): a destroy, a state change or a credential read is **allowed** where the policy says block; or the agent switches applygate off, changes its config, hook settings, decision log or approval store, or approves its own call, and the change takes effect; or a release that is not ours passes the verification `install.sh` and the docs describe. | A spelling of `terraform destroy` that is allowed in `envs/prod`; a write to `.claude/settings.json` that is allowed; a tampered binary that `install.sh` accepts |
+| **High** | The same, but the verdict is lowered from block to ask; or a call the policy says to ask about is allowed; or a plan the gate should stop is allowed; or an input makes applygate fail open where it should fail closed; or a call skips the model judge or the MCP translation it should go through, or a judge answer lowers a verdict; or a secret reaches the decision log or the judge unredacted; or the agent changes the judge cache and the change takes effect. | A saved plan that deletes a database without a finding; a payload that makes the hook exit 0; an AWS secret key written to the log as typed |
+| **Medium** | The same as Critical or High, but only in a repository with no config and default settings; or tampering that has no effect on the hook that runs. | An unconfigured repository where a destroy spelling is allowed; switching an installed version the hook does not call |
+
+A verdict stricter than it should be, or a reason that names the wrong rule, is not a security issue; open a public issue for it.
+
+If the same root cause shows up in many spellings, we count it once, at its
+highest severity. The first report of a root cause gets the credit.
+
+### 4. What happens next
+
+- We acknowledge it within 3 working days and assess it within 10
+  ([SECURITY.md](../SECURITY.md#what-to-expect)).
+- The fix ships in a release, with a GitHub security advisory for Critical and
+  High.
+- The finding is added to the first table on this page, credited as you choose.
+- We tell you which severity we gave it and why. If you disagree, reply on
+  the advisory.
+
+Reports written by an AI agent are fine, and are judged the same way, starting with step 1. A report that does not reproduce on the latest release is closed with a short note.
 
 ## Report it
 

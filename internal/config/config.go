@@ -55,6 +55,15 @@ type Boundary struct {
 	Attest []string `yaml:"attest"`
 }
 
+// Coverage says which families of tools applygate judges beyond
+// infrastructure, which is always covered.
+type Coverage struct {
+	// Databases judges database clients, ORMs and migration tools (on by
+	// default, a preview). Only the user or system config may turn it off:
+	// a repository config, which an agent can edit, may only turn it on.
+	Databases *bool `yaml:"databases"`
+}
+
 // Config is the merged configuration.
 type Config struct {
 	Version     int    `yaml:"version"`
@@ -67,6 +76,9 @@ type Config struct {
 	// StrictShapes asks, in protected tiers, about any shell command that
 	// is not a plain list or pipeline of known programs (default on).
 	StrictShapes *bool `yaml:"strict_shapes"`
+	// Coverage turns families of tools on or off. Infrastructure is always
+	// covered.
+	Coverage Coverage `yaml:"coverage"`
 	// UnknownDir says how to judge a command whose directory the host did
 	// not report: "most_protected" (default) takes the most protected tier
 	// the command could be in under the session root; "session_root" judges
@@ -221,6 +233,10 @@ type Match struct {
 	KubeContexts       []string `yaml:"kube_contexts"`
 	GCPProjects        []string `yaml:"gcp_projects"`
 	AzureSubscriptions []string `yaml:"azure_subscriptions"` // names or ids
+	// The database a database client, ORM or migration tool reaches: a
+	// host, host:port, host/name, a connection string with * globs, or a
+	// sqlite file path (DatabaseMatch).
+	Databases []string `yaml:"databases"`
 }
 
 // PlanGate configures plan rules.
@@ -264,6 +280,7 @@ func (c *Config) UnknownDirMostProtected() bool {
 }
 func (c *Config) UseNameHints() bool   { return on(c.NameHints, true) }
 func (c *Config) StrictShapesOn() bool { return on(c.StrictShapes, true) }
+func (c *Config) DatabasesOn() bool    { return on(c.Coverage.Databases, true) }
 
 // ShapesByWord reports whether strict shapes, in a directory that is
 // protected only because no environment names it, ask about a command that

@@ -1,0 +1,11 @@
+{
+  "name": "applygate",
+  "version": "0.0.1",
+  "description": "Name reserved for applygate (https://github.com/Flurit/applygate). This package runs nothing; it prints how to install applygate.",
+  "bin": { "applygate": "bin/applygate.js" },
+  "files": ["bin/applygate.js", "README.md"],
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/Flurit/applygate",
+  "repository": { "type": "git", "url": "git+https://github.com/Flurit/applygate.git", "directory": "packaging/npm-placeholder" },
+  "author": "Flurit"
+}

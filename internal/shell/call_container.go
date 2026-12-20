@@ -116,7 +116,7 @@ func (a *analyzer) container(args []Word, redirs []Redir, cmdSt, st *state, via 
 				if !eq {
 					k++
 				}
-				for _, n := range TierEnv {
+				for _, n := range append(TierEnv[:len(TierEnv):len(TierEnv)], DatabaseEnv...) {
 					cs.vars[n] = value{}
 					cs.exported[n] = true
 				}

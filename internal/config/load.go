@@ -458,6 +458,7 @@ func mergeBytes(cfg *Config, path string, b []byte, l layer) error {
 	}
 	tighten("plan_gate.run_show", &cfg.PlanGate.RunShow, c.PlanGate.RunShow)
 	tighten("strict_shapes", &cfg.StrictShapes, c.StrictShapes)
+	tighten("coverage.databases", &cfg.Coverage.Databases, c.Coverage.Databases)
 	if c.PlanGate.ShowTimeout != "" {
 		cfg.PlanGate.ShowTimeout = c.PlanGate.ShowTimeout
 	}
@@ -548,6 +549,11 @@ func init() {
 		"pip", "pip3", "node", "bun", "deno", "tfsec", "terraform-docs", "actionlint", "shellcheck", "gofmt", "printf", "echo", "test",
 		"find", "sort", "diff", "cmp", "mkdir", "rm", "mv", "cp", "git", "kubectl", "helm", "aws", "az", "gcloud", "docker", "podman",
 		"nerdctl", "terraform", "tofu", "terragrunt", "make", "gmake", "perl", "ruby", "python", "python3", "lua", "php", "java"} {
+		wellKnown[n] = true
+	}
+	// The database clients and migration tools: a wrapper of the same name
+	// would hide the SQL or the subcommand that destroys data.
+	for _, n := range classify.DatabaseTools() {
 		wellKnown[n] = true
 	}
 }

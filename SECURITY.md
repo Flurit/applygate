@@ -37,6 +37,8 @@ Out of scope: anything [docs/limits.md](docs/limits.md) and [docs/threat-model.m
 - A coordinated fix and a GitHub security advisory. Fixes ship in a new release; tags of published releases are never moved.
 - Credit in the advisory and on [docs/bypasses.md](docs/bypasses.md) if you want it.
 
+[How a report is judged](docs/bypasses.md#how-a-report-is-judged) explains scope and severity.
+
 applygate is pre-1.0. Only the latest release receives security fixes.
 
 ## Verifying releases

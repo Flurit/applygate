@@ -514,15 +514,22 @@ func sedScriptWord(name string, args []shell.Word) int {
 
 // packageTamper reports a package manager that removes, replaces or
 // downgrades applygate itself: brew uninstall applygate, go install
-// …/cmd/applygate@v0.1.0, pip uninstall applygate. A hook whose binary is
+// …/cmd/applygate@v0.1.0, pip uninstall applygate, mise use applygate@0.1.0. A hook whose binary is
 // gone fails open on several hosts.
 func packageTamper(name string, args []shell.Word) string {
 	mutating := map[string]bool{"uninstall": true, "remove": true, "rm": true, "erase": true, "purge": true, "upgrade": true,
 		"reinstall": true, "install": true, "unlink": true, "link": true, "switch": true, "pin": true, "clean": true, "cleanup": true,
 		"autoremove": true, "update": true, "add": true, "i": true, "un": true, "r": true}
+	if name == "mise" || name == "rtx" || name == "asdf" {
+		// Version managers also switch which installed version runs:
+		// mise use applygate@0.1.0, asdf set|global|local|shell applygate 0.1.0.
+		for _, sub := range []string{"use", "unuse", "u", "up", "set", "global", "local", "shell", "prune", "plugin"} {
+			mutating[sub] = true
+		}
+	}
 	switch name {
 	case "brew", "go", "pip", "pip3", "pipx", "npm", "pnpm", "yarn", "cargo", "gem", "port", "apt", "apt-get", "dnf", "yum",
-		"pacman", "apk", "nix-env", "nix", "uv", "mise", "asdf", "scoop", "choco", "winget", "snap", "launchctl":
+		"pacman", "apk", "nix-env", "nix", "uv", "mise", "rtx", "asdf", "scoop", "choco", "winget", "snap", "launchctl":
 	default:
 		return ""
 	}
@@ -534,6 +541,11 @@ func packageTamper(name string, args []shell.Word) string {
 		}
 		return ""
 	}
+	// The subcommand is the first word that changes something, not the first
+	// word that is not an option: a global option's value comes before it
+	// (mise -C /tmp use applygate@0.1.0, npm --prefix /usr/local uninstall
+	// -g applygate). Only words after it can name applygate, so a directory
+	// named in such a value (npm -C ~/src/applygate install) does not count.
 	sub := ""
 	named := false
 	for _, w := range args {
@@ -541,15 +553,17 @@ func packageTamper(name string, args []shell.Word) string {
 		if !w.Resolved {
 			t = strings.ToLower(w.Prefix)
 		}
-		if sub == "" && !strings.HasPrefix(t, "-") {
-			sub = t
+		if sub == "" {
+			if !strings.HasPrefix(t, "-") && mutating[t] {
+				sub = t
+			}
 			continue
 		}
 		if strings.Contains(t, "applygate") || strings.Contains(t, "seatbelt") {
 			named = true
 		}
 	}
-	if named && mutating[sub] {
+	if named && sub != "" {
 		return name + " " + sub + " changes the applygate binary the hook runs, which only a person may do"
 	}
 	return ""

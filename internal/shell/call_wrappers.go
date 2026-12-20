@@ -27,7 +27,7 @@ func (a *analyzer) environmentWrapper(c *callCtx) (handled bool) {
 			// devbox.json, a flake's shell hook) is not read here, so any of
 			// the tier signals in it is unknown, not absent.
 			es := cmdSt.clone()
-			for _, k := range TierEnv {
+			for _, k := range append(TierEnv[:len(TierEnv):len(TierEnv)], DatabaseEnv...) {
 				if _, set := es.vars[k]; !set {
 					es.vars[k] = value{}
 					es.exported[k] = true
@@ -39,6 +39,42 @@ func (a *analyzer) environmentWrapper(c *callCtx) (handled bool) {
 			a.call(cmd, redirs, es, st, append(via, bn), depth+1, in)
 			return
 		}
+	case "dotenv", "dotenv-cli", "cross-env", "cross-env-shell", "npx", "bunx", "pnpx":
+		name, r := bn, rest
+		if bn == "npx" || bn == "bunx" || bn == "pnpx" {
+			// npx dotenv -e .env.prod -- prisma ...: only the env loaders
+			// are taken apart here; other packages are judged as npx calls.
+			k := 0
+			for k < len(r) && r[k].Resolved && strings.HasPrefix(r[k].Text, "-") {
+				k++
+			}
+			if k >= len(r) || !r[k].Resolved {
+				break
+			}
+			name = r[k].Text
+			if j := strings.LastIndex(name, "@"); j > 0 {
+				name = name[:j]
+			}
+			if !envLoaders[name] {
+				break
+			}
+			r = r[k+1:]
+		}
+		es := cmdSt.clone()
+		cmd, script, ok := a.envLoader(name, r, es, st)
+		if !ok {
+			break
+		}
+		if script != nil {
+			if !script.Resolved {
+				a.problem(st, via, joinWords(args), name+" runs a command line that cannot be resolved statically")
+				return
+			}
+			a.source(script.Text, es.childState(), append(via, name), depth+1)
+			return
+		}
+		a.call(cmd, redirs, es, st, append(via, name), depth+1, in)
+		return
 	case "aws-vault", "aws-okta", "gds", "saml2aws", "aws-sso", "doppler", "op", "chamber", "infisical", "dotenvx", "envchain", "aws-runas":
 		if cmd, script, profile, ok := credentialWrapper(bn, rest); ok {
 			// The wrapped command runs with the wrapper's credentials; the
@@ -56,7 +92,7 @@ func (a *analyzer) environmentWrapper(c *callCtx) (handled bool) {
 			if secretsRunners[bn] {
 				// A secrets runner sets variables from a store the hook
 				// cannot read, any of the tier signals among them.
-				for _, k := range TierEnv {
+				for _, k := range append(TierEnv[:len(TierEnv):len(TierEnv)], DatabaseEnv...) {
 					if _, set := ws.vars[k]; !set {
 						ws.vars[k] = value{}
 						ws.exported[k] = true
