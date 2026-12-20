@@ -116,6 +116,8 @@ func TestInitForApp(t *testing.T) {
 		{"wasp db migrate-dev", policy.Allow, config.Standard},
 		{"wasp db reset", policy.Ask, config.Standard},
 		{"DATABASE_URL=postgres://db.example.com/app wasp db reset", policy.Block, config.Protected},
+		{"yarn rw prisma migrate dev", policy.Allow, config.Standard},
+		{"DATABASE_URL=postgres://db.example.com/app yarn rw prisma migrate reset --force", policy.Block, config.Protected},
 	}
 	for _, c := range cases {
 		ev := policy.Event{Agent: "claude", Tool: "Bash", Kind: policy.KindShell, Cwd: wd, Command: c.command, DirKnown: true, CanAsk: true}

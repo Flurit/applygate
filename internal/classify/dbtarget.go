@@ -391,6 +391,8 @@ func dbTarget(tool string, args []shell.Word, pos []string, inv shell.Invocation
 		t.Host, t.Port, t.Name = opt("-h"), opt("-p"), firstNonEmpty(opt("-n"), "0")
 	case "prisma":
 		prismaTarget(t, args, dir)
+	case "redwood":
+		redwoodTarget(t, args, dir)
 	case "drizzle-kit":
 		drizzleTarget(t, args, dir)
 	case "wasp":
@@ -962,4 +964,27 @@ func waspTarget(t *DBTarget, dir string) {
 		d = parent
 	}
 	dotenv(t, root, ".env.server")
+}
+
+// redwoodTarget is prismaTarget for "rw prisma": Redwood runs Prisma from the
+// project's root (the directory holding redwood.toml) with the schema
+// api/db/schema.prisma, after loading .env and then .env.defaults there.
+func redwoodTarget(t *DBTarget, args []shell.Word, dir string) {
+	root := dir
+	for d, n := dir, 0; d != "" && n < 64; n++ {
+		if _, err := os.Stat(filepath.Join(d, "redwood.toml")); err == nil {
+			root = d
+			break
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			break
+		}
+		d = parent
+	}
+	if _, set, _ := dbOpt(args, "--schema"); !set && root != "" {
+		args = append(args[:len(args):len(args)], shell.Word{Text: "--schema", Resolved: true}, shell.Word{Text: filepath.Join(root, "api", "db", "schema.prisma"), Resolved: true})
+	}
+	prismaTarget(t, args, root)
+	dotenv(t, root, ".env.defaults")
 }

@@ -212,3 +212,25 @@ func TestWaspDatabaseTarget(t *testing.T) {
 		t.Errorf("the environment's DATABASE_URL is not read: %q", got)
 	}
 }
+
+// Redwood's rw prisma reads api/db/schema.prisma and the root's .env, then
+// .env.defaults, wherever in the project it is run.
+func TestRedwoodDatabaseTarget(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "api", "db"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "web", "src"), 0o755)
+	os.WriteFile(filepath.Join(dir, "redwood.toml"), nil, 0o644)
+	os.WriteFile(filepath.Join(dir, "api", "db", "schema.prisma"), []byte("datasource db {\n  provider = \"postgresql\"\n  url = env(\"RW_DB\")\n}\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, ".env.defaults"), []byte("RW_DB=postgres://localhost:5432/dev\n"), 0o644)
+	for _, d := range []string{dir, filepath.Join(dir, "web", "src")} {
+		targets, _, _ := target(t, d, "yarn rw prisma migrate reset --force", nil)
+		if got := strings.Join(targets, " "); got != "postgres://localhost:5432/dev" {
+			t.Errorf("in %s: targets %q, want the .env.defaults database", d, got)
+		}
+	}
+	os.WriteFile(filepath.Join(dir, ".env"), []byte("RW_DB=postgres://db.prod/app\n"), 0o644)
+	targets, _, _ := target(t, filepath.Join(dir, "web", "src"), "yarn rw prisma migrate reset --force", nil)
+	if got := strings.Join(targets, " "); got != "postgres://db.prod:5432/app" {
+		t.Errorf("targets %q, want .env to win over .env.defaults", got)
+	}
+}

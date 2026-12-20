@@ -72,6 +72,9 @@ func dbProgram(name string, args []shell.Word) (string, []shell.Word, bool) {
 			if t, ok := dbPackages[p]; ok {
 				return t, r[i+1:], true
 			}
+			if rest, ok := redwoodPrisma(p, r[i+1:]); ok {
+				return "redwood", rest, true
+			}
 			return "", nil, false
 		}
 		return "", nil, false
@@ -94,6 +97,9 @@ func dbProgram(name string, args []shell.Word) (string, []shell.Word, bool) {
 		// that name (a script is followed by the analysis before this).
 		if t, ok := dbPackages[first(args)]; ok {
 			return t, args[1:], true
+		}
+		if rest, ok := redwoodPrisma(first(args), args[1:]); ok {
+			return "redwood", rest, true
 		}
 	case "npm":
 		switch first(args) {
@@ -121,6 +127,9 @@ func dbProgram(name string, args []shell.Word) (string, []shell.Word, bool) {
 	case "django-admin", "manage.py":
 		return "django", args, true
 	}
+	if rest, ok := redwoodPrisma(name, args); ok {
+		return "redwood", rest, true
+	}
 	if dbTools[name] {
 		return name, args, true
 	}
@@ -128,6 +137,21 @@ func dbProgram(name string, args []shell.Word) (string, []shell.Word, bool) {
 		return t, args, true
 	}
 	return "", nil, false
+}
+
+// redwoodPrisma recognises RedwoodJS's "rw prisma ARGS" (yarn rw, yarn
+// redwood, npx @redwoodjs/cli), which runs prisma ARGS with the project's
+// schema. Other rw commands are not database commands here.
+func redwoodPrisma(name string, args []shell.Word) ([]shell.Word, bool) {
+	switch name {
+	case "rw", "redwood", "@redwoodjs/cli":
+	default:
+		return nil, false
+	}
+	if len(args) == 0 || !args[0].Resolved || args[0].Text != "prisma" {
+		return nil, false
+	}
+	return args[1:], true
 }
 
 // dbFlags are the options of the database tools that take a value: the
@@ -240,7 +264,7 @@ func databaseAction(base Action, name string, args []shell.Word, inv shell.Invoc
 	// or supabase db reset, one for the others.
 	need := 1
 	switch tool {
-	case "prisma", "supabase", "atlas", "neonctl", "pscale", "turso", "railway", "wasp":
+	case "prisma", "redwood", "supabase", "atlas", "neonctl", "pscale", "turso", "railway", "wasp":
 		need = 2
 	}
 	if unresolved && len(pos) < need && !sqlClient(tool) && tool != "redis-cli" && tool != "valkey-cli" && tool != "mongosh" && tool != "mongo" {
@@ -280,7 +304,7 @@ func databaseAction(base Action, name string, args []shell.Word, inv shell.Invoc
 			return set(Destroy, tool+" --drop", tool+" --drop drops each collection before it loads it")
 		}
 		return set(Mutating, tool, tool+" writes into a database")
-	case "prisma":
+	case "prisma", "redwood":
 		return prismaAction(a, rest, pos, inv.Dir)
 	case "drizzle-kit":
 		return drizzleAction(a, rest, pos)
@@ -971,7 +995,7 @@ func prefixed(tool, why, none string) string {
 }
 
 // IsDatabase reports whether engine is one of the database tools.
-func IsDatabase(engine string) bool { return dbTools[engine] }
+func IsDatabase(engine string) bool { return dbTools[engine] || engine == "redwood" }
 
 func at(s []string, i int) string {
 	if i < len(s) {
