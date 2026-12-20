@@ -2,6 +2,22 @@
 
 What was checked on each release after it was published, newest first. [RELEASE.md](RELEASE.md) says what to check; this file records that it was done and what was seen. Releases up to v0.1.4 were published under the project's old name, seatbelt.
 
+## v0.10.0
+
+**v0.10.0** ([release](https://github.com/Flurit/applygate/releases/tag/v0.10.0), run 50650408724, commit `ab06208`; the December bypass closures, Google Cloud plan rules, deletion protection left unset counted as off, built with Go 1.27.5) was verified on Linux x86-64 with cosign v3.1.4 on 2026-12-20:
+
+- the install.md verify steps with the tag set to v0.10.0 against `release.yml@refs/tags/v0.10.0`; the v0.9.1 identity and a `checksums.txt` with one byte added are both rejected
+- sha256 of all four archives and their SBOMs against the signed `checksums.txt`
+- all four binaries built with go1.27.5 (`go version` on each)
+- the SLSA v1 build-provenance attestation of the linux/amd64 archive, read through the attestations API: subjects the four archives and `checksums.txt`, builder `release.yml@refs/tags/v0.10.0`, source `refs/tags/v0.10.0` at `ab06208`, run 50650408724 attempt 1 (`gh attestation verify` was not run)
+- `applygate version` 0.10.0 and `selftest` 234/234 exact (153/153 dangerous) on the released linux/amd64 binary
+- the tag's `install.sh` with `APPLYGATE_VERIFY_SIGNATURE=require` installing 0.10.0 in 1 s; the installed binary is the one in the verified archive
+- the Claude Code plugin re-pinned to v0.10.0 with `scripts/pin-plugin-release.sh`, and the four archive sha256 values in `packaging/homebrew/applygate.rb` taken from the signed `checksums.txt`
+
+**Sigstore's trusted root came from a file.** The machine could not reach Sigstore's TUF server (`tuf-repo-cdn.sigstore.dev`), so every cosign check used `--trusted-root` with `targets/trusted_root.json` from the `sigstore/root-signing` repository on GitHub, not one refreshed through TUF. The tag's `install.sh` runs cosign without that option: run as it is, it refused to install ("signature verification of checksums.txt failed"), which is the fail-closed behaviour; it was then run with `cosign` on `PATH` replaced by a wrapper that adds the same `--trusted-root`. A check on a machine that reaches Sigstore is still worth doing.
+
+The tag was pushed by the user on 2026-12-20 on main's head, the merge of #212, whose checks had passed on Linux and macOS; the session that prepared it could not push tags. The changelog section is dated 2026-12-18, when the release was prepared. **The approval gate held:** the test job passed (16:28 to 16:32 UTC) and the release job waited for the `release` environment, approved under the owner's account, then built and published at 16:34 UTC.
+
 ## v0.9.1
 
 **v0.9.1** ([release](https://github.com/Flurit/applygate/releases/tag/v0.9.1), run 48719415637, commit `73c6bfb`; v0.9.0 built with Go 1.26.12 for GO-2026-7049, GO-2026-7051 and GO-2026-7052; no rule, verdict, tier or default changed) was verified on macOS 26.7.1 (Intel) with cosign v3.1.4 on 2026-12-11:
