@@ -2,6 +2,18 @@
 
 What to do when you upgrade from an earlier release. Every change is in [CHANGELOG.md](../CHANGELOG.md).
 
+## To v0.11.0
+
+Database clients, ORM and migration tools are judged now, and package scripts are followed into what they run, so more commands are blocked or asked about, most of them in repositories with no `.applygate.yaml`. Nothing needs doing unless one of the costs below lands on a command you run often. Hooks, configs and trust carry over as they are, and the plugin exception under v0.6.1 below holds here too.
+
+- **Database commands ask or block.** In a repository with no config every directory is protected, so a migration (`prisma migrate dev`, `rails db:migrate`) asks and a destroy (`prisma migrate reset`, `psql -c 'DROP TABLE t'`, `redis-cli FLUSHALL`) is blocked, even against `localhost`. In a configured repository, list your local and test databases under `databases:` in a standard or disposable environment ([config.md](config.md)), or start an application repository from `applygate init --for app`. `wasp db reset` and `yarn rw prisma migrate reset` are judged as the Prisma reset they run.
+- **To turn database coverage off,** set `coverage: {databases: false}` in the user config (`~/.config/applygate/config.yaml`), or under a managed install in the system config. A repository config cannot turn it off. Coverage is a preview; every database decision says so.
+- **A package script is judged by what it runs.** `pnpm db:push` and `npm run migrate` are judged as the commands in `package.json`, not by their names. An install in a package whose `postinstall` resets a database is judged as that reset; give `--ignore-scripts` to install without running them.
+- **Blocked now:** a version manager switching applygate (`mise use applygate@…`, `asdf set applygate …`, `uv tool uninstall applygate`), as `mise install applygate@…` was.
+- **Fewer asks:** with a `git lfs install --skip-smudge` filter in your git config, git commands are plain again.
+- **Gemini CLI:** `applygate init` now installs its hook at user scope when it finds Gemini CLI. Run `applygate hook remove --agent gemini --scope user` if you do not want it.
+- **`applygate scan`** judges past calls with the new rules, so a scan from v0.11.0 can show more asks than one from v0.10.0 on the same sessions.
+
 ## To v0.10.0
 
 More commands are blocked or asked about, most of them in repositories with no `.applygate.yaml`, and the plan check asks about one more kind of database. Nothing needs doing unless one of the costs below lands on a command or plan you run often. Hooks, configs and trust carry over as they are, and the plugin exception under v0.6.1 below holds here too.
