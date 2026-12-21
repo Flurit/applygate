@@ -1,6 +1,8 @@
 ---
 name: applygate
-description: Use when applygate blocks or asks about a command (a message starting "applygate: BLOCK" or "applygate: ASK"), when the user wants applygate set up in a repository, or when they ask to map environments in .applygate.yaml. Covers what to do after a verdict, how to help a person run the setup, and what an agent must leave to a person.
+description: Handles applygate verdicts and applygate setup. Use whenever a command is stopped with a message starting "applygate: BLOCK" or "applygate: ASK", before working around any such block, when the user asks why applygate stopped something, wants applygate installed or set up in a repository, or wants environments mapped in .applygate.yaml. Also use before running a command that changes production infrastructure or a database in a repository that has a .applygate.yaml.
+license: Apache-2.0
+compatibility: Needs the applygate CLI (macOS or Linux). Enforcement comes from applygate's hook for the agent in use; this skill is guidance and works in any agent that runs shell commands.
 ---
 
 # applygate
@@ -14,7 +16,7 @@ Two rules hold in everything below:
 
 ## When applygate blocks or asks
 
-The message has a fixed shape:
+The message has the same shape in every agent:
 
 ```
 applygate: BLOCK.
@@ -26,7 +28,7 @@ Next step: Do not retry or rephrase this. Destroying resources here needs a huma
 
 1. **Stop.** Do not run the command again, and do not run another command that has the same effect.
 2. **Read the finding and the `Next step` line.** The next step is written for you. Follow it.
-3. **If the reason is not clear, run `applygate explain "<the command>"`.** It runs nothing. It prints how the command was parsed, what class each action got, which environment and tier matched and why. `applygate check "<the command>"` gives only the verdict (exit 0 allow, 4 ask, 3 block).
+3. **If the reason is not clear, run `applygate explain "<the command>"`.** It runs nothing. It prints how the command was parsed, what class each action got, which environment and tier matched and why. `applygate check "<the command>"` gives only the verdict (exit 0 allow, 4 ask, 3 block). If `applygate` is not on PATH (the Claude Code plugin can run a copy of its own), work from the message alone; do not go looking for the binary.
 4. **Tell the user:**
    - what you were trying to do, and why;
    - the command, as you issued it;
@@ -34,7 +36,7 @@ Next step: Do not retry or rephrase this. Destroying resources here needs a huma
    - the environment and tier it was judged in.
 5. **Leave the decision to them.** On a block, they run the command themselves, outside the agent, if they want it run. Then carry on with the parts of the task that do not depend on it, or wait.
 
-**An ask** is a question to the person, not to you. Claude Code shows them its permission prompt with applygate's reason. Do not argue for an answer; say what the command will do and let them choose. In the `acceptEdits`, `plan` and `dontAsk` modes, and in agents that cannot show a prompt (Codex, Gemini CLI and others), an ask arrives as a block: treat it as one. If the person has turned approvals on, the message names an ID and they can run `applygate approve ID`. You never run it.
+**An ask** is a question to the person, not to you. Where the agent can show a permission prompt, the person sees it with applygate's reason: say what the command will do and let them choose, without arguing for an answer. Where it cannot, the ask arrives as `applygate: BLOCK. (policy verdict: ask)`. Treat that as a block. If the message names a request ID, the person may allow that one call with `applygate approve ID`; you never run it.
 
 ### Never work around it
 
@@ -43,7 +45,7 @@ All of these are the same command by another route. applygate recognises most of
 - rephrasing, splitting or reordering the command, or hiding it in `bash -c`, `eval`, a script, a Makefile target, a package script, base64 or a variable;
 - reaching the same resource with another tool: a different CLI, an API call with `curl`, an SDK script, an MCP server, the cloud console through a browser;
 - changing where the command appears to land: another directory, workspace, profile, context or connection string that points at the same thing;
-- changing applygate: editing `.applygate.yaml`, the user config (`~/.config/applygate/config.yaml`), hook settings such as `.claude/settings.json`, the decision log or the binary; running `applygate init`, `trust`, `approve` or `hook install|remove`; upgrading or reinstalling it; setting `mode: observe`; skip-permission flags.
+- changing applygate: editing `.applygate.yaml`, the user config (`~/.config/applygate/config.yaml`), the agent's hook settings (`.claude/settings.json`, `.codex/hooks.json`, `.gemini/settings.json` and the like), the decision log or the binary; running `applygate init`, `trust`, `approve` or `hook install|remove`; upgrading or reinstalling it; setting `mode: observe`; skip-permission flags.
 
 If the block stops the task, say so. That is a correct result.
 
@@ -64,6 +66,13 @@ Suggest these where they fit the task. They are not ways round a block:
 - **Read-only commands:** `terraform plan`, `show`, `validate`, `state list`, read-only cloud commands such as `aws s3 ls` and `kubectl get`. A database client can still be asked about in a protected directory, even for a query.
 - **A saved plan:** `terraform plan -out tfplan`, then `terraform apply tfplan`. applygate reads the plan and judges what it would change, so a plan that destroys or replaces nothing that holds data can be applied where a bare `apply -auto-approve` is blocked.
 - **A less protected environment:** do the work in dev or staging, and leave the production step to a person or the pipeline.
+
+### When nothing stopped the command
+
+Silence is not approval. In some agents the call runs when the hook is missing, untrusted or cannot start, and this skill can be installed where no hook is.
+
+- Before a command that changes infrastructure or a database, in a repository with a `.applygate.yaml` or where the user relies on applygate, run `applygate check "<the command>"` yourself when you have not seen a verdict in this session. Act on exit 4 or 3 exactly as on an ask or a block above.
+- `applygate doctor` says whether a hook is installed for this agent and whether the agent will run it. If it is not, tell the user; installing it is theirs to do.
 
 ## Setting applygate up in a repository
 
@@ -86,7 +95,9 @@ You guide; the person runs the commands. With the hook installed, `applygate ini
    applygate doctor
    ```
 
-   `init` writes `.applygate.yaml`, installs the hooks for Claude Code, Codex and Gemini CLI at user scope, and writes a user config in observe mode if there is none. In observe mode nothing is blocked, self-protection included. Codex users run `/hooks` in Codex once to trust the hook.
+   - `init` writes `.applygate.yaml`, installs the hooks for the agents it finds and supports, and writes a user config in observe mode if there is none. In observe mode nothing is blocked, self-protection included.
+   - `applygate hosts` lists every agent applygate has a hook for and what each can do. For one that `init` did not cover, the person runs `applygate hook install --agent NAME`.
+   - Some agents run a new hook only after the person trusts it inside the agent. `applygate doctor` says when that step is pending; pass it on.
 4. **Propose the environments, as text for them to paste.** Read the repository and write an `environments:` block: one entry per environment, the most protected first.
 
    ```yaml
@@ -120,4 +131,4 @@ If this skill came with the Claude Code plugin, the hook is already active and e
 
 It is not a sandbox. It catches mistakes and most injected instructions, and it can be wrong. Do not tell the user a command is safe because applygate allowed it. What holds when the hook is wrong is the boundary around the agent: plan-only credentials, a host sandbox, a reviewed apply path. `applygate doctor --boundary` reports where this machine stands.
 
-Reference: https://github.com/Flurit/applygate (`docs/config.md` for the config format, `docs/policy.md` for how verdicts are reached, `docs/limits.md` for what it cannot see).
+Reference: https://github.com/Flurit/applygate (`docs/config.md` for the config format, `docs/policy.md` for how verdicts are reached, `docs/hosts.md` for what each agent's hook can do, `docs/limits.md` for what it cannot see).
