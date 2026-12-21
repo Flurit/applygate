@@ -29,7 +29,7 @@ claude plugin install applygate@applygate --scope project
 
 The plugin also carries an agent skill, [skills/applygate/SKILL.md](skills/applygate/SKILL.md). It tells Claude what to do when applygate blocks or asks about a command (read the reason, run `applygate explain`, report to you, and never try the same change by another route) and how to help you set a repository up. The skill only guides: `applygate init`, `applygate trust` and edits to `.applygate.yaml` stay yours to run, and the hook blocks an agent that tries them.
 
-The file follows the open [Agent Skills](https://agentskills.io/specification) format and names no agent's tools, so it also works outside the plugin, next to a hook installed with `applygate init`. Copy the `skills/applygate` directory to:
+The file follows the open [Agent Skills](https://agentskills.io/specification) format and names no agent's tools, so it also works outside the plugin, next to a hook installed with `applygate init`. Skill installers that read `.claude-plugin/marketplace.json` find it here. To place it by hand, copy the `skills/applygate` directory to:
 
 - `.claude/skills/` in a repository, or `~/.claude/skills/`, for Claude Code;
 - `.agents/skills/` in a repository, or `~/.agents/skills/`, for Codex, Gemini CLI and GitHub Copilot, which all list that directory in their skills documentation (read 21 December 2026). Other agents have directories of their own; check that agent's documentation.

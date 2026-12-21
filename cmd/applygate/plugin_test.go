@@ -338,3 +338,44 @@ func TestPluginLauncherPinsBinary(t *testing.T) {
 		t.Fatalf("re-pin: %+v", r)
 	}
 }
+
+// The plugin's agent skill keeps to the Agent Skills format
+// (agentskills.io/specification), so loaders other than Claude Code accept it:
+// skill installers find it through .claude-plugin/marketplace.json.
+func TestSkillFrontmatter(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(pluginDir, "skills", "applygate", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.SplitN(string(b), "---\n", 3)
+	if len(parts) != 3 || parts[0] != "" {
+		t.Fatal("SKILL.md does not start with a frontmatter block")
+	}
+	fields := map[string]string{}
+	for _, l := range strings.Split(strings.TrimSpace(parts[1]), "\n") {
+		k, v, ok := strings.Cut(l, ": ")
+		if !ok {
+			t.Fatalf("frontmatter line %q is not key: value", l)
+		}
+		fields[k] = v
+	}
+	if fields["name"] != "applygate" {
+		t.Errorf("name is %q; it has to match the directory, applygate", fields["name"])
+	}
+	if n := len(fields["description"]); n == 0 || n > 1024 {
+		t.Errorf("description is %d characters; the format allows 1 to 1024", n)
+	}
+	if n := len(fields["compatibility"]); n > 500 {
+		t.Errorf("compatibility is %d characters; the format allows 500", n)
+	}
+	for k := range fields {
+		switch k {
+		case "name", "description", "license", "compatibility", "metadata", "allowed-tools":
+		default:
+			t.Errorf("frontmatter field %q is not in the format, and some loaders reject it", k)
+		}
+	}
+	if n := strings.Count(parts[2], "\n"); n > 500 {
+		t.Errorf("the body is %d lines; the format recommends at most 500", n)
+	}
+}

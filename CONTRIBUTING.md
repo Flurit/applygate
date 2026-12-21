@@ -41,7 +41,7 @@ harness/              scenario pack, fixtures, Go regression test, run.py replay
 docs/                 install, policy, config, limits, hosts (generated), threat model, roadmap; docs/project/ for the release checklist and log
 review/               records: review reports, live-agent tests, host research, trials and the v1 acceptance report
 testdata/             test data shared by more than one package
-plugin/claude-code/   Claude Code plugin: hooks and a launcher that finds or fetches the pinned release
+plugin/claude-code/   Claude Code plugin: hooks, a launcher that finds or fetches the pinned release, and the agent skill (skills/applygate/SKILL.md)
 site/                 project site: the landing page, and site/build.py, which renders a few docs as pages and writes the sitemap; published to https://flurit.github.io/applygate/ by .github/workflows/pages.yml
 .goreleaser.yaml      release builds: reproducible archives, checksums, cosign signature, SBOMs
 install.sh            installer: verifies the cosign signature (required unless APPLYGATE_VERIFY_SIGNATURE=auto) and the sha256
