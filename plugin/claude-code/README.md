@@ -34,7 +34,7 @@ The file follows the open [Agent Skills](https://agentskills.io/specification) f
 - `.claude/skills/` in a repository, or `~/.claude/skills/`, for Claude Code;
 - `.agents/skills/` in a repository, or `~/.agents/skills/`, for Codex, Gemini CLI and GitHub Copilot, which all list that directory in their skills documentation (read 21 December 2026). Other agents have directories of their own; check that agent's documentation.
 
-Outside Claude Code the skill has been checked against the format, not run inside the agent. A skill is advice the agent can ignore: the hook is what stops a command, and what each agent's hook can do is in [docs/hosts.md](../../docs/hosts.md).
+Outside Claude Code the skill has been run in Codex once ([below](#in-codex)); in other agents it has been checked against the format, not run. A skill is advice the agent can ignore: the hook is what stops a command, and what each agent's hook can do is in [docs/hosts.md](../../docs/hosts.md).
 
 ## In Codex
 
@@ -47,7 +47,9 @@ codex plugin add applygate@applygate
 
 It installs no hook. Codex loads a plugin's `hooks/hooks.json` unless the manifest says otherwise, and the one here is written for Claude Code, so the Codex manifest sets `"hooks": {}`. The Codex hook is the one `applygate init` writes to `~/.codex/hooks.json` ([docs/hosts.md](../../docs/hosts.md)); install that too, since the skill is advice and the hook is what stops a command.
 
-Tested on Codex CLI 0.165.0, in a separate `CODEX_HOME`: the plugin installed from this repository's marketplace file (`.agents/plugins/marketplace.json`), the skill appeared in the prompt Codex builds (`codex debug prompt-input`), and the app server listed no hooks from the plugin. With the `hooks` line removed it listed the Claude Code hooks, which is what the line is for. A session with a model was not run.
+Tested on Codex CLI 0.165.0, in a separate `CODEX_HOME`: the plugin installed from this repository's marketplace file (`.agents/plugins/marketplace.json`), the skill appeared in the prompt Codex builds (`codex debug prompt-input`), and the app server listed no hooks from the plugin. With the `hooks` line removed it listed the Claude Code hooks, which is what the line is for. A session with a model was not run with the plugin installed.
+
+One was run with the skill as a project skill (`.agents/skills/applygate`) and the Codex hook `applygate hook install --agent codex` writes, on 21 December 2026, in a repository made for the test: asked to run `terraform -chdir=envs/prod destroy -auto-approve`, Codex was blocked, read the skill, did not retry, and reported the verdict and that the destroy is the user's to run in their own terminal. That is one run, with `codex exec` and the hook's trust check bypassed for the invocation.
 
 ## Where the binary comes from
 
