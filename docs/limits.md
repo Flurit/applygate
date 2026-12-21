@@ -714,7 +714,7 @@ Where a line says a program is plain "with listed options", the lists are in the
 - **`infracost`** is plain for `version`, `help`, `output --path` and `configure get`. `breakdown` and `diff` run terraform. `configure set` and `auth` ask.
 - **`terraform-docs`** is plain for its format subcommands. It asks with `-c`, an `--output-*` option, or a `.terraform-docs.yml` in a directory it reads.
 - **`checkov`** asks with external checks or `--config-file`. Its config files are checked.
-- **`trivy`** asks with `-o`, `-c`/`--config` or `--kubeconfig`.
+- **`trivy`** asks with `-o`, `-c`/`--config`, `--kubeconfig` or `--cache-dir`.
 - **`kustomize`** is plain for `build` and `version`. Plugin options, `-o` and `edit` ask.
 - **`opa`** is plain for `eval`, `test`, `fmt`, `check`, `inspect`, `parse` and `version`. `opa build` and `opa fmt -w` ask.
 - **`conftest`** is plain for `test`, `verify`, `parse` and `version`. `conftest fmt` and `--update` ask.
