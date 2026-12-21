@@ -1,7 +1,8 @@
 # applygate (name reserved)
 
-applygate is not published on npm yet. This package only reserves the name
-for the applygate project (https://github.com/Flurit/applygate) and runs nothing else.
+applygate is a Go program and is not distributed through npm. This package only
+reserves the name for the applygate project (https://github.com/Flurit/applygate), so no
+one else can publish under it. It runs nothing else.
 
 Install applygate with one of:
 
