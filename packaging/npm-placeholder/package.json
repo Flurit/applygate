@@ -1,6 +1,6 @@
 {
   "name": "applygate",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Name reserved for applygate (https://github.com/Flurit/applygate), a hook that stops AI coding agents from changing production infrastructure and databases. This package runs nothing; it prints how to install applygate.",
   "keywords": [
     "applygate",
