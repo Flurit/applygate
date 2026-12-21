@@ -4,12 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "applygate"
-version = "0.0.1"
-description = "Name reserved for applygate (https://github.com/Flurit/applygate). This package runs nothing; it prints how to install applygate."
+version = "0.0.2"
+description = "Name reserved for applygate (https://github.com/Flurit/applygate), a hook that stops AI coding agents from changing production infrastructure and databases. This package runs nothing; it prints how to install applygate."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.8"
 authors = [{ name = "Flurit" }]
+keywords = ["applygate", "ai-agents", "coding-agents", "claude-code", "codex", "gemini-cli", "guardrails", "pre-tool-use", "terraform", "opentofu", "kubernetes", "database"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Topic :: Security",
+]
 
 [project.urls]
 Homepage = "https://github.com/Flurit/applygate"
