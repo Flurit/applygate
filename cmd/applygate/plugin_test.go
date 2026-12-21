@@ -379,3 +379,56 @@ func TestSkillFrontmatter(t *testing.T) {
 		t.Errorf("the body is %d lines; the format recommends at most 500", n)
 	}
 }
+
+// The plugin directory is also a Codex plugin, for the skill only. Codex loads
+// hooks/hooks.json from a plugin unless the manifest defines hooks, and that
+// file runs the Claude Code adapter, whose "ask" Codex cannot show: so the
+// Codex manifest must say it has no hooks. It also carries the Claude Code
+// manifest's version, and the Codex marketplace file points at this directory.
+func TestCodexPluginManifest(t *testing.T) {
+	read := func(path string, v any) {
+		t.Helper()
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(b, v); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+	}
+	var claude struct{ Name, Version string }
+	read(filepath.Join(pluginDir, ".claude-plugin", "plugin.json"), &claude)
+	var codex struct {
+		Name, Version, Skills string
+		Hooks                 json.RawMessage
+		Interface             struct{ DisplayName, ShortDescription string }
+	}
+	read(filepath.Join(pluginDir, ".codex-plugin", "plugin.json"), &codex)
+	if codex.Name != claude.Name || codex.Version != claude.Version {
+		t.Errorf("Codex manifest is %s %s, Claude Code manifest is %s %s", codex.Name, codex.Version, claude.Name, claude.Version)
+	}
+	if string(codex.Hooks) != "{}" {
+		t.Errorf("hooks is %s; it must be {} so Codex does not load the Claude Code hooks.json", codex.Hooks)
+	}
+	if codex.Skills != "./skills/" {
+		t.Errorf("skills is %q, want ./skills/", codex.Skills)
+	}
+	// Limits from the Codex plugin submission page.
+	if n := len(codex.Interface.DisplayName); n == 0 || n > 30 {
+		t.Errorf("interface.displayName is %d characters; 1 to 30 allowed", n)
+	}
+	if n := len(codex.Interface.ShortDescription); n == 0 || n > 30 {
+		t.Errorf("interface.shortDescription is %d characters; 1 to 30 allowed", n)
+	}
+	var market struct {
+		Plugins []struct {
+			Name   string
+			Source struct{ Source, Path string }
+		}
+	}
+	read("../../.agents/plugins/marketplace.json", &market)
+	if len(market.Plugins) != 1 || market.Plugins[0].Name != codex.Name ||
+		market.Plugins[0].Source.Source != "local" || market.Plugins[0].Source.Path != "./plugin/claude-code" {
+		t.Errorf("the Codex marketplace does not list %s at ./plugin/claude-code: %+v", codex.Name, market.Plugins)
+	}
+}

@@ -1,0 +1,23 @@
+{
+  "name": "applygate",
+  "version": "0.11.0",
+  "description": "The applygate skill for Codex: what to do when applygate blocks or asks about a command, and how to help a person set applygate up in a repository. The skill only; the Codex hook is installed with applygate init.",
+  "author": { "name": "Flurit", "url": "https://flurit.ai/" },
+  "homepage": "https://github.com/Flurit/applygate",
+  "repository": "https://github.com/Flurit/applygate",
+  "license": "Apache-2.0",
+  "keywords": ["terraform", "opentofu", "guardrail", "infrastructure", "database", "skill"],
+  "skills": "./skills/",
+  "hooks": {},
+  "interface": {
+    "displayName": "applygate",
+    "shortDescription": "Act on applygate verdicts",
+    "longDescription": "applygate stops a coding agent from changing production infrastructure and databases without a person. This plugin carries its agent skill: on a block or an ask, report to the person and never try the same change another way; for setup, give the person the commands and propose the environments for .applygate.yaml. It installs no hook. Run applygate init to install the Codex hook, which is what stops a command.",
+    "developerName": "Flurit",
+    "category": "Developer Tools",
+    "capabilities": ["Read"],
+    "defaultPrompt": "Help me set applygate up in this repository.",
+    "websiteURL": "https://github.com/Flurit/applygate",
+    "supportURL": "https://github.com/Flurit/applygate/issues"
+  }
+}

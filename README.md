@@ -78,7 +78,7 @@ claude plugin install applygate@applygate --scope project
 
 The plugin uses the `applygate` on your PATH, or downloads the release it pins and checks it against a committed sha256. Unlike `init`, it enforces from the first session unless your user config says `mode: observe`. [plugin/claude-code](plugin/claude-code) has the details.
 
-**An agent skill** comes with the plugin, in [plugin/claude-code/skills/applygate](plugin/claude-code/skills/applygate), and can be copied into another agent's skills directory. It tells the agent what to do when applygate blocks or asks (report to you, and never try the same change another way) and how to help you set a repository up. It is advice to the agent; the hook is what stops a command.
+**An agent skill** comes with the plugin, in [plugin/claude-code/skills/applygate](plugin/claude-code/skills/applygate), can be installed in Codex as a plugin that carries only the skill (`codex plugin marketplace add Flurit/applygate`), and can be copied into another agent's skills directory. It tells the agent what to do when applygate blocks or asks (report to you, and never try the same change another way) and how to help you set a repository up. It is advice to the agent; the hook is what stops a command.
 
 ## What it decides
 
