@@ -11,3 +11,6 @@ __pycache__/
 # Build output of the PyPI placeholder package
 packaging/pypi-placeholder/src/*.egg-info/
 packaging/pypi-placeholder/dist/
+
+# Output of site/build.py
+/_site/

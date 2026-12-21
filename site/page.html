@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical}}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="applygate">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="https://repository-images.githubusercontent.com/1436547137/7f105a78-579c-41af-b101-c79ed8682c5b">
+<meta property="og:image:alt" content="applygate: stop coding agents from running terraform destroy in production. A base64-hidden destroy is blocked in prod.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://repository-images.githubusercontent.com/1436547137/7f105a78-579c-41af-b101-c79ed8682c5b">
+<script type="application/ld+json">
+{{jsonld}}
+</script>
+<meta name="color-scheme" content="light dark">
+<script defer src="https://cloud.umami.is/script.js" data-website-id="e7521413-950b-44d2-a8dc-a45feb48c8ea" data-domains="flurit.github.io" data-do-not-track="true"></script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cpath d='M9 11l6 5-6 5' stroke='%23ff7b72' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M17 21h7' stroke='%23e6edf3' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #ffffff; --bg-soft: #f6f8fa; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0;
+    --accent: #cf222e; --link: #0969da; --code-bg: #0d1117; --code-fg: #e6edf3;
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --bg-soft: #151b23; --fg: #e6edf3; --muted: #9198a1; --line: #30363d;
+      --accent: #ff7b72; --link: #4493f8; --code-bg: #010409;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.65 var(--sans); }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre { font-family: var(--mono); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+  @media (min-width: 720px) { .wrap { padding: 0 32px; } }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; gap: 16px; }
+  .brand { font: 700 19px var(--mono); color: var(--fg); }
+  .brand:hover { text-decoration: none; }
+  .brand span { color: var(--accent); }
+  nav.links { display: flex; gap: 20px; font-size: 15px; }
+  nav.links a { color: var(--muted); }
+  nav.links a:hover { color: var(--fg); text-decoration: none; }
+  @media (max-width: 560px) { nav.links .opt { display: none; } }
+  article { max-width: 820px; padding: 40px 0 72px; }
+  .crumb { font-size: 14px; color: var(--muted); margin: 0 0 20px; }
+  h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 24px; }
+  h2 { font-size: clamp(23px, 3vw, 28px); line-height: 1.25; margin: 48px 0 12px; padding-top: 24px; border-top: 1px solid var(--line); }
+  h3 { font-size: 20px; margin: 32px 0 8px; }
+  h4 { font-size: 17px; margin: 24px 0 8px; }
+  p, ul, ol { margin: 0 0 16px; }
+  ul, ol { padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  p code, li code, td code, th code { font-size: .88em; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
+  pre { background: var(--code-bg); color: var(--code-fg); border-radius: var(--radius); padding: 20px 24px; margin: 0 0 20px; overflow-x: auto; font-size: 14.5px; line-height: 1.7; }
+  .table { overflow-x: auto; margin: 0 0 20px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+  th, td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--bg-soft); }
+  .next { border-top: 1px solid var(--line); margin-top: 56px; padding-top: 24px; }
+  .next p { margin: 0 0 8px; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; font-size: 14px; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 20px; }
+  footer a { color: var(--muted); }
+  footer .privacy { flex-basis: 100%; margin: 0; font-size: 13px; }
+  footer .privacy a { text-decoration: underline; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../">apply<span>gate</span></a>
+    <nav class="links" aria-label="Main">
+      <a class="opt" href="../#how">How it works</a>
+      <a class="opt" href="../#start">Get started</a>
+      <a href="https://github.com/Flurit/applygate/tree/main/docs">Docs</a>
+      <a href="https://github.com/Flurit/applygate">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <article>
+    <p class="crumb"><a href="../">applygate</a> › Guides</p>
+{{content}}
+    <div class="next">
+      <p><strong>applygate</strong> stops coding agents from changing production without a person: infrastructure and databases. <a href="../">What it does and how to install it →</a></p>
+      <p>More: <a href="../replays/">Incident replays</a> · <a href="../databases/">Databases</a> · <a href="../claude-code/">Claude Code setup</a> · <a href="../alongside-dcg/">Alongside dcg</a> · <a href="https://github.com/Flurit/applygate/tree/main/docs">All docs on GitHub</a></p>
+    </div>
+  </article>
+</main>
+<footer>
+  <div class="wrap">
+    <span>applygate · Apache-2.0 · pre-1.0</span>
+    <nav aria-label="Footer">
+      <a href="../">Home</a>
+      <a href="https://github.com/Flurit/applygate">GitHub</a>
+      <a href="https://github.com/Flurit/applygate/tree/main/docs">Docs</a>
+      <a href="https://github.com/Flurit/applygate/releases">Releases</a>
+      <a href="https://github.com/Flurit/applygate/blob/main/SECURITY.md">Security</a>
+      <a href="../sitemap.xml">Sitemap</a>
+    </nav>
+    <p class="privacy">This page counts visits with <a href="https://umami.is/">Umami</a>: no cookies, no personal data, and nothing at all if your browser sends Do Not Track. The applygate tool itself sends nothing unless you turn on <a href="https://github.com/Flurit/applygate/blob/main/docs/telemetry.md">telemetry</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

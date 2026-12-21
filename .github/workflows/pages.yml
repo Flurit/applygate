@@ -1,11 +1,12 @@
 name: pages
 
-# Publishes the project page (site/index.html plus the README's demo and
-# social preview images) to https://flurit.github.io/applygate/.
+# Publishes the project site to https://flurit.github.io/applygate/: the landing
+# page (site/index.html), the docs that site/build.py renders as pages of their
+# own, and sitemap.xml.
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/assets/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "docs/**", "plugin/claude-code/README.md", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -22,13 +23,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Assemble the site
+          fetch-depth: 0 # the sitemap's dates come from the history
+      - name: Build the site
         run: |
-          mkdir _site
-          cp site/index.html _site/
-          cp docs/assets/demo.svg docs/assets/social-preview.png _site/
-          # Google Search Console ownership check for the URL-prefix property.
-          cp site/google521d4fd5d21b7c58.html _site/
+          python3 -m venv "$RUNNER_TEMP/site-venv"
+          "$RUNNER_TEMP/site-venv/bin/pip" install --quiet --require-hashes -r site/requirements.txt
+          "$RUNNER_TEMP/site-venv/bin/python" -I site/build.py _site
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
