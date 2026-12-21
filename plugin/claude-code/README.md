@@ -25,6 +25,30 @@ claude plugin marketplace add Flurit/applygate
 claude plugin install applygate@applygate --scope project
 ```
 
+## The skill
+
+The plugin also carries an agent skill, [skills/applygate/SKILL.md](skills/applygate/SKILL.md). It tells Claude what to do when applygate blocks or asks about a command (read the reason, run `applygate explain`, report to you, and never try the same change by another route) and how to help you set a repository up. The skill only guides: `applygate init`, `applygate trust` and edits to `.applygate.yaml` stay yours to run, and the hook blocks an agent that tries them.
+
+The file follows the open [Agent Skills](https://agentskills.io/specification) format and names no agent's tools, so it also works outside the plugin, next to a hook installed with `applygate init`. Skill installers that read `.claude-plugin/marketplace.json` find it here. To place it by hand, copy the `skills/applygate` directory to:
+
+- `.claude/skills/` in a repository, or `~/.claude/skills/`, for Claude Code;
+- `.agents/skills/` in a repository, or `~/.agents/skills/`, for Codex, Gemini CLI and GitHub Copilot, which all list that directory in their skills documentation (read 21 December 2026). Other agents have directories of their own; check that agent's documentation.
+
+Outside Claude Code the skill has been checked against the format, not run inside the agent. A skill is advice the agent can ignore: the hook is what stops a command, and what each agent's hook can do is in [docs/hosts.md](../../docs/hosts.md).
+
+## In Codex
+
+The same directory is a Codex plugin ([.codex-plugin/plugin.json](.codex-plugin/plugin.json)) that carries the skill and nothing else:
+
+```bash
+codex plugin marketplace add Flurit/applygate
+codex plugin add applygate@applygate
+```
+
+It installs no hook. Codex loads a plugin's `hooks/hooks.json` unless the manifest says otherwise, and the one here is written for Claude Code, so the Codex manifest sets `"hooks": {}`. The Codex hook is the one `applygate init` writes to `~/.codex/hooks.json` ([docs/hosts.md](../../docs/hosts.md)); install that too, since the skill is advice and the hook is what stops a command.
+
+Tested on Codex CLI 0.165.0, in a separate `CODEX_HOME`: the plugin installed from this repository's marketplace file (`.agents/plugins/marketplace.json`), the skill appeared in the prompt Codex builds (`codex debug prompt-input`), and the app server listed no hooks from the plugin. With the `hooks` line removed it listed the Claude Code hooks, which is what the line is for. A session with a model was not run.
+
 ## Where the binary comes from
 
 The hooks run [scripts/applygate-hook](scripts/applygate-hook), which picks the first of:

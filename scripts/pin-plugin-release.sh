@@ -46,7 +46,9 @@ pin="$root/plugin/claude-code/scripts/pinned-release.txt"
 } > "$pin.new"
 mv "$pin.new" "$pin"
 
-manifest="$root/plugin/claude-code/.claude-plugin/plugin.json"
-sed "s/\"version\": \"[^\"]*\"/\"version\": \"$version\"/" "$manifest" > "$manifest.new"
-mv "$manifest.new" "$manifest"
-echo "pinned the plugin to $tag: $pin, $manifest" >&2
+# The Claude Code manifest and the Codex one carry the same version.
+for manifest in "$root/plugin/claude-code/.claude-plugin/plugin.json" "$root/plugin/claude-code/.codex-plugin/plugin.json"; do
+    sed "s/\"version\": \"[^\"]*\"/\"version\": \"$version\"/" "$manifest" > "$manifest.new"
+    mv "$manifest.new" "$manifest"
+    echo "pinned the plugin to $tag: $pin, $manifest" >&2
+done
