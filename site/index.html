@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>applygate: Terraform guardrails for AI coding agents</title>
-<meta name="description" content="Stop Claude Code, Codex, Cursor and other AI coding agents from running terraform destroy in production. Local allow/ask/block for Terraform and OpenTofu.">
+<title>applygate: Terraform and database guardrails for AI coding agents</title>
+<meta name="description" content="Stop Claude Code, Codex and other AI coding agents from running terraform destroy or DROP TABLE in production. A local, open-source allow/ask/block hook.">
 <link rel="canonical" href="https://flurit.github.io/applygate/">
+<link rel="sitemap" type="application/xml" href="sitemap.xml">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="applygate">
 <meta property="og:url" content="https://flurit.github.io/applygate/">
-<meta property="og:title" content="applygate: stop coding agents from running terraform destroy in production">
-<meta property="og:description" content="Deterministic allow / ask / block hook for AI coding agents on Terraform and OpenTofu: Claude Code and Codex, plus preview hooks for Cursor, Copilot CLI, Gemini CLI and more. Local. No model in the decision path by default.">
+<meta property="og:title" content="applygate: stop coding agents from changing production infrastructure and databases">
+<meta property="og:description" content="Deterministic allow / ask / block hook for AI coding agents: Terraform, OpenTofu and cloud CLIs, plus database clients, ORM and migration tools as a preview. For Claude Code, Codex and Gemini CLI, with preview hooks for Cursor, Copilot CLI and more. Local. No model in the decision path by default.">
 <meta property="og:image" content="https://repository-images.githubusercontent.com/1436547137/7f105a78-579c-41af-b101-c79ed8682c5b">
 <meta property="og:image:alt" content="applygate: stop coding agents from running terraform destroy in production. A base64-hidden destroy is blocked in prod.">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,7 +21,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "applygate",
-  "description": "A deterministic, local pre-tool-call hook that stops AI coding agents from running destructive Terraform, OpenTofu and cloud CLI commands in production.",
+  "description": "A deterministic, local pre-tool-call hook that stops AI coding agents from running destructive Terraform, OpenTofu, cloud CLI and database commands in production.",
   "url": "https://flurit.github.io/applygate/",
   "sameAs": "https://github.com/Flurit/applygate",
   "downloadUrl": "https://github.com/Flurit/applygate/releases",
@@ -144,6 +146,11 @@
   .stop h3::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
   .stop p { margin: 0; font-size: 15px; color: var(--muted); }
   .stop code { font-size: .9em; color: var(--fg); }
+  @media (min-width: 900px) { .grid.guides { grid-template-columns: 1fr 1fr; } }
+  a.stop { color: inherit; }
+  a.stop:hover { text-decoration: none; border-color: var(--link); }
+  a.stop h3 { color: var(--link); }
+  a.stop h3::before { display: none; }
 
   .principles { display: grid; gap: 28px; grid-template-columns: 1fr; margin: 0; padding: 0; list-style: none; }
   @media (min-width: 720px) { .principles { grid-template-columns: repeat(4, 1fr); } }
@@ -191,9 +198,9 @@
 
 <main>
   <div class="wrap hero">
-    <p class="eyebrow"><b>Open source</b> · Apache-2.0 · Claude Code, Codex, CI · Terraform and OpenTofu</p>
+    <p class="eyebrow"><b>Open source</b> · Apache-2.0 · Claude Code, Codex, CI · Terraform, OpenTofu, cloud CLIs · databases (preview)</p>
     <h1>Stop coding agents from running <code>terraform destroy</code> in production.</h1>
-    <p class="lede">applygate is a <strong>deterministic, local check</strong> that runs before an agent's tool call. It answers <strong>allow</strong>, <strong>ask</strong> or <strong>block</strong>, with a reason and a next step the agent can act on. It reads commands the way the shell does and reads plans the way Terraform does. In a protected environment it allows only commands it fully understands and asks about everything else, and <code>applygate doctor --boundary</code> checks what has to hold when it is wrong.</p>
+    <p class="lede">applygate is a <strong>deterministic, local check</strong> that runs before an agent's tool call. It answers <strong>allow</strong>, <strong>ask</strong> or <strong>block</strong>, with a reason and a next step the agent can act on. It reads commands the way the shell does, reads plans the way Terraform does, and judges a database command by the database it reaches. In a protected environment it allows only commands it fully understands and asks about everything else, and <code>applygate doctor --boundary</code> checks what has to hold when it is wrong.</p>
     <div class="cta">
       <div class="install" role="group" aria-label="Install command">
         <span class="prompt">$</span><code id="install-cmd">brew install Flurit/tap/applygate</code>
@@ -258,6 +265,7 @@
         <div class="stop"><h3>Unreviewed applies</h3><p><code>apply -auto-approve</code> with no saved plan.</p></div>
         <div class="stop"><h3>State surgery</h3><p><code>state rm/mv/push</code>, <code>force-unlock</code>, <code>-migrate-state</code>.</p></div>
         <div class="stop"><h3>Cloud CLI deletes</h3><p><code>aws … delete-*</code>, <code>s3 rb</code>, terminate, <code>kubectl delete</code>.</p></div>
+        <div class="stop"><h3>Database destroys</h3><p><code>DROP TABLE</code>, <code>TRUNCATE</code>, <code>DELETE</code> with no <code>WHERE</code>, <code>prisma migrate reset</code>, <code>rails db:drop</code>. A preview, judged by <a href="databases/">the database the command reaches</a>.</p></div>
         <div class="stop"><h3>Hidden commands</h3><p><code>eval "$(curl …)"</code>, <code>curl … | bash</code>, encoded payloads.</p></div>
         <div class="stop"><h3>Guard tampering</h3><p>Skip-permissions flags, edits to hook config, applygate's config, log, approvals or binary, and renamed copies of applygate. A guarantee under a <a href="https://github.com/Flurit/applygate/blob/main/docs/managed.md">managed install</a>, best-effort without one.</p></div>
       </div>
@@ -268,7 +276,7 @@
         <li><b>Observe first</b><span>Log what would be blocked for a few days, then enforce.</span></li>
       </ul>
       <div class="hosts" aria-label="Works with">
-        <span>Claude Code</span><span>Codex</span><span>GitHub Actions</span><span>Any CI</span><span>Terragrunt</span><span>Terraform</span><span>OpenTofu</span><span>Your own terminal</span>
+        <span>Claude Code</span><span>Codex</span><span>GitHub Actions</span><span>Any CI</span><span>Terragrunt</span><span>Terraform</span><span>OpenTofu</span><span>psql, Prisma, Rails, Django</span><span>Your own terminal</span>
       </div>
     </div>
   </section>
@@ -295,13 +303,13 @@
       <p class="sub">Start in observe mode: nothing is blocked while applygate learns your repository, self-protection included. Then review what it would have stopped and turn enforcement on.</p>
 <pre class="steps"><span class="p">$ </span>brew install Flurit/tap/applygate
 <span class="p">$ </span>cd your-infra-repo
-<span class="p">$ </span>applygate init                <span class="c"># .applygate.yaml, an observe-mode user config, hooks for Claude Code and Codex</span>
+<span class="p">$ </span>applygate init                <span class="c"># .applygate.yaml, an observe-mode user config, hooks for Claude Code, Codex and Gemini CLI</span>
 <span class="c">  # using Codex? open it and run /hooks once to trust the new hook</span>
 <span class="p">$ </span>applygate check "terraform -chdir=envs/prod destroy"
 <span class="c">  # a few days later</span>
 <span class="p">$ </span>applygate report              <span class="c"># what it would have blocked</span>
 <span class="p">$ </span>applygate suggest             <span class="c"># a proposed config from the log; then set mode: enforce</span></pre>
-      <p>Using Cursor, GitHub Copilot CLI, Gemini CLI, Windsurf, Devin, OpenCode or Cline? Each has an adapter, written from the host's own documentation and <strong>not yet tested live</strong>, so <code>init</code> leaves it to you: <code>applygate hook install --agent cursor</code> (or <code>copilot</code>, <code>gemini</code>, <code>windsurf</code>, <code>devin</code>, <code>opencode</code>, <code>cline</code>). <a href="https://github.com/Flurit/applygate/blob/main/docs/hosts.md">What each host can and cannot do →</a></p>
+      <p>Using Cursor, GitHub Copilot CLI, Windsurf, Devin, OpenCode or Cline? Each has an adapter, written from the host's own documentation and <strong>not yet tested live</strong>, so <code>init</code> leaves it to you: <code>applygate hook install --agent cursor</code> (or <code>copilot</code>, <code>windsurf</code>, <code>devin</code>, <code>opencode</code>, <code>cline</code>). <a href="https://github.com/Flurit/applygate/blob/main/docs/hosts.md">What each host can and cannot do →</a></p>
       <p>Also as a signed installer, <code>go install</code>, a GitHub Action and a Terragrunt hook. Releases are reproducible, signed with cosign and carry build provenance. <a href="https://github.com/Flurit/applygate/blob/main/docs/install.md">Install options and signature checks →</a></p>
       <div class="limits">
         <p><strong>It is not a sandbox.</strong> applygate reduces the chance that a mistaken or manipulated agent damages infrastructure; it cannot guarantee it won't. What holds when it is wrong is a boundary around the agent: plan-only credentials, a host sandbox, a reviewed apply path and a managed install. <code>applygate doctor --boundary</code> checks them and reports an assurance level from L0 to L3. <a href="https://github.com/Flurit/applygate/blob/main/docs/boundary.md">Boundary checks</a> · <a href="https://github.com/Flurit/applygate/blob/main/docs/limits.md">What it cannot see</a> · <a href="https://github.com/Flurit/applygate/blob/main/docs/threat-model.md">Threat model</a> · <a href="https://flurit.ai/blog/stop-ai-agents-terraform-destroy?utm_source=applygate&amp;utm_medium=oss&amp;utm_campaign=site" data-umami-event="read-blog-bypasses">What 175 bypasses taught us</a></p>
@@ -309,6 +317,18 @@
     </div>
   </section>
 
+  <section id="guides">
+    <div class="wrap">
+      <h2>Read more.</h2>
+      <p class="sub">Four pages from the documentation. The rest is <a href="https://github.com/Flurit/applygate/tree/main/docs">in the repository</a>.</p>
+      <div class="grid guides">
+        <a class="stop" href="replays/"><h3>Would applygate have caught it?</h3><p>Three public incidents where an agent destroyed production, replayed step by step.</p></a>
+        <a class="stop" href="databases/"><h3>Database coverage</h3><p>How psql, Prisma, Rails, Django and other database tools are judged, and by which database.</p></a>
+        <a class="stop" href="claude-code/"><h3>Set up Claude Code</h3><p>Install the hook with <code>applygate init</code>, or as a Claude Code plugin.</p></a>
+        <a class="stop" href="alongside-dcg/"><h3>Alongside dcg</h3><p>What applygate and dcg each cover by default, and how Claude Code combines the two hooks.</p></a>
+      </div>
+    </div>
+  </section>
   <section class="maker" aria-label="About Flurit">
     <div class="wrap">
       <p><strong>applygate is built and maintained by Flurit.</strong> applygate guards the moment an agent runs a change. Flurit works earlier in the path: from a repository to governed cloud infrastructure, with an explainable blueprint, surfaced assumptions and risks, and a Terraform PR after human approval.</p>
@@ -327,6 +347,7 @@
       <a href="https://github.com/Flurit/applygate/discussions">Discussions</a>
       <a href="https://github.com/Flurit/applygate/blob/main/SECURITY.md">Security</a>
       <a href="https://flurit.ai/blog/stop-ai-agents-terraform-destroy?utm_source=applygate&amp;utm_medium=oss&amp;utm_campaign=site-footer" data-umami-event="read-blog-bypasses-footer">Blog</a>
+      <a href="sitemap.xml">Sitemap</a>
     </nav>
     <p class="privacy">This page counts visits and button clicks with <a href="https://umami.is/">Umami</a>: no cookies, no personal data, and nothing at all if your browser sends Do Not Track. The applygate tool itself sends nothing unless you turn on <a href="https://github.com/Flurit/applygate/blob/main/docs/telemetry.md">telemetry</a>.</p>
   </div>

@@ -68,6 +68,12 @@ jobs:
         run: python3 -I harness/run.py --guard bin/applygate --format codex --md replay-codex.md && cat replay-codex.md >> "$GITHUB_STEP_SUMMARY"
       - name: public incidents replayed (docs/replays.md)
         run: python3 -I harness/run.py --guard bin/applygate --pack harness/pack_replays
+      - name: site build (the docs pages.yml publishes; fails on a link to a file that is gone)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/site-venv"
+          "$RUNNER_TEMP/site-venv/bin/pip" install --quiet --require-hashes -r site/requirements.txt
+          "$RUNNER_TEMP/site-venv/bin/python" -I site/build.py "$RUNNER_TEMP/site"
       - name: fuzz shell analyzer (short)
         if: matrix.os == 'ubuntu-latest'
         run: go test -run XXX -fuzz FuzzAnalyze -fuzztime 30s ./internal/shell
