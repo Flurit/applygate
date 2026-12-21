@@ -25,6 +25,12 @@ claude plugin marketplace add Flurit/applygate
 claude plugin install applygate@applygate --scope project
 ```
 
+## The skill
+
+The plugin also carries an agent skill, [skills/applygate/SKILL.md](skills/applygate/SKILL.md). It tells Claude what to do when applygate blocks or asks about a command (read the reason, run `applygate explain`, report to you, and never try the same change by another route) and how to help you set a repository up. The skill only guides: `applygate init`, `applygate trust` and edits to `.applygate.yaml` stay yours to run, and the hook blocks an agent that tries them.
+
+The file is an ordinary `SKILL.md`, so it also works outside the plugin: copy the `skills/applygate` directory into `.claude/skills/` in a repository, or `~/.claude/skills/`, when the hook is installed with `applygate init` instead.
+
 ## Where the binary comes from
 
 The hooks run [scripts/applygate-hook](scripts/applygate-hook), which picks the first of:
