@@ -1,11 +1,34 @@
 {
   "name": "applygate",
-  "version": "0.0.1",
-  "description": "Name reserved for applygate (https://github.com/Flurit/applygate). This package runs nothing; it prints how to install applygate.",
-  "bin": { "applygate": "bin/applygate.js" },
-  "files": ["bin/applygate.js", "README.md"],
+  "version": "0.0.2",
+  "description": "Name reserved for applygate (https://github.com/Flurit/applygate), a hook that stops AI coding agents from changing production infrastructure and databases. This package runs nothing; it prints how to install applygate.",
+  "keywords": [
+    "applygate",
+    "ai-agents",
+    "coding-agents",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "guardrails",
+    "pre-tool-use",
+    "terraform",
+    "opentofu",
+    "kubernetes",
+    "database"
+  ],
+  "bin": {
+    "applygate": "bin/applygate.js"
+  },
+  "files": [
+    "bin/applygate.js",
+    "README.md"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://github.com/Flurit/applygate",
-  "repository": { "type": "git", "url": "git+https://github.com/Flurit/applygate.git", "directory": "packaging/npm-placeholder" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Flurit/applygate.git",
+    "directory": "packaging/npm-placeholder"
+  },
   "author": "Flurit"
 }
