@@ -7,3 +7,7 @@ replay.md
 __pycache__/
 *.pyc
 /experiments/model-judge/results/
+
+# Build output of the PyPI placeholder package
+packaging/pypi-placeholder/src/*.egg-info/
+packaging/pypi-placeholder/dist/
