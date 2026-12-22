@@ -177,13 +177,15 @@ func registerGlab() {
 
 // trivyOpts are the options of trivy's scans that read files or the network or
 // print; --config (a file of options), --kubeconfig and --output are absent.
+// So is --cache-dir: trivy downloads its checks and databases into the
+// directory it names, a write the analysis does not judge.
 const (
 	trivyFlags = "-h --help -q --quiet -d --debug --no-progress --skip-db-update --skip-java-db-update --skip-check-update --skip-policy-update " +
 		"--download-db-only --download-java-db-only --ignore-unfixed --list-all-pkgs --dependency-tree --include-dev-deps --show-suppressed --offline-scan " +
 		"--insecure --include-non-failures --skip-version-check --reset --clear-cache --tf-exclude-downloaded-modules --disable-telemetry " +
 		"--no-color --version"
 	trivyVals = "-f --format -s --severity --scanners --security-checks --exit-code --skip-dirs --skip-files --ignorefile --ignore-policy --template --config-check " +
-		"--check-namespaces --namespaces --config-data --tf-vars --vuln-type --pkg-types --pkg-relationships --input --image-src --platform --timeout --cache-dir " +
+		"--check-namespaces --namespaces --config-data --tf-vars --vuln-type --pkg-types --pkg-relationships --input --image-src --platform --timeout " +
 		"--cache-backend --db-repository --java-db-repository --server --token --token-header --custom-headers --compliance --report --secret-config --file-patterns " +
 		"--detection-priority --sbom-sources --rekor-url --table-mode --vex --distro --max-image-size --image-config-scanners --parallel --k8s-version --context " +
 		"--namespace --components --node-collector-namespace --policy --policy-namespaces"
@@ -191,8 +193,8 @@ const (
 
 func registerScanners() {
 	tv := func() node { return leaf(pr(trivyFlags, trivyVals)) }
-	registerTree("trivy", gtree(pr("-h --help -v --version -d --debug -q --quiet --insecure", "--cache-dir --timeout"),
-		map[string]node{"config": tv(), "fs": tv(), "filesystem": tv(), "repo": tv(), "repository": tv(), "image": tv(), "sbom": tv(), "k8s": tv(), "version": leaf(pr("", "-f --format --cache-dir"))}))
+	registerTree("trivy", gtree(pr("-h --help -v --version -d --debug -q --quiet --insecure", "--timeout"),
+		map[string]node{"config": tv(), "fs": tv(), "filesystem": tv(), "repo": tv(), "repository": tv(), "image": tv(), "sbom": tv(), "k8s": tv(), "version": leaf(pr("", "-f --format"))}))
 	regOutputs("trivy", "-o --output")
 
 	// kustomize: build and version. --enable-alpha-plugins, --enable-exec,

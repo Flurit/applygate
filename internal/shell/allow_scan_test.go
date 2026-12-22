@@ -36,7 +36,7 @@ func TestAllowListScanPrograms(t *testing.T) {
 		"gh repo delete a/b", "gh repo create x", "gh repo clone a/b -- --upload-pack=sh", "gh release create v1", "gh release download v1", "gh run download 1", "gh workflow run x", "gh pr review 1 --approve", "gh auth login", "gh auth status --show-token",
 		"gh config set editor sh", "gh codespace ssh", "gh secret set x", "gh pr list $X", "gh browse", "gh gist create f", "gh run rerun 1", "gh pr merge 1 --edit",
 		"glab mr create", "glab mr merge 1", "glab alias set a b", "glab ci run", "glab api x --web", "glab auth login",
-		"trivy fs -o out.json .", "trivy fs --output out.json .", "trivy fs -c cfg.yaml .", "trivy fs --config cfg.yaml .", "trivy k8s --kubeconfig k cluster", "trivy plugin install x", "trivy image --generate-default-config", "trivy module install x", "trivy fs $X",
+		"trivy fs -o out.json .", "trivy fs --cache-dir d .", "trivy --cache-dir d config .", "trivy version --cache-dir d", "trivy fs --output out.json .", "trivy fs -c cfg.yaml .", "trivy fs --config cfg.yaml .", "trivy k8s --kubeconfig k cluster", "trivy plugin install x", "trivy image --generate-default-config", "trivy module install x", "trivy fs $X",
 		"kustomize build --enable-alpha-plugins .", "kustomize build --enable-exec .", "kustomize build --enable-helm .", "kustomize build --helm-command sh .", "kustomize build -o out .", "kustomize edit set image a=b", "kustomize create", "kustomize cfg cat x", "kustomize localize x",
 		"opa build ./policy", "opa fmt -w x.rego", "opa fmt --write x.rego", "opa run -s", "opa eval --watch x", "opa test -w ./policy", "opa sign x", "opa exec x",
 		"conftest fmt x", "conftest test --update https://x p.json", "conftest push x", "conftest pull x", "conftest plugin install x",
