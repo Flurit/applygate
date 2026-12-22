@@ -419,6 +419,14 @@ func Invocations(res *shell.Result, opt Options) []Action {
 			}
 		}
 	}
+	for _, inv := range res.OnMounts {
+		for _, a := range invocation(inv, opt) {
+			if a.Engine == "file" && (a.Class == Tampering || a.Class == StateSurgery) {
+				a.Why = "in a container, " + a.Why
+				out = append(out, a)
+			}
+		}
+	}
 	for _, p := range res.Problems {
 		a := Action{Class: Dynamic, Command: p.Text, Why: p.Reason, Dir: p.Dir, Via: p.Via, AnyDir: p.AnyDir}
 		if p.Guard != "" {

@@ -70,7 +70,7 @@ func (a *analyzer) toolRunner(c *callCtx) (handled bool) {
 			return
 		}
 	case "docker", "podman", "nerdctl":
-		a.container(args, redirs, cmdSt, st, via, depth)
+		a.container(args, redirs, cmdSt, st, via, depth, in)
 		record()
 		return
 	}

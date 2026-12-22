@@ -175,6 +175,7 @@ func Merge(reports []ShareReport) (Merged, error) {
 		}
 		m.Versions[r.Applygate]++
 		addMap(t.Sessions, r.Sessions)
+		t.CompressedNotRead += r.CompressedNotRead
 		t.ToolCalls += r.ToolCalls
 		t.Judged += r.Judged
 		t.DirectoryGone += r.DirectoryGone

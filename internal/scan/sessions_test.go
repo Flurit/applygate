@@ -160,6 +160,10 @@ func TestWalkWindowDuplicatesAndCompressedFiles(t *testing.T) {
 	// A Codex session from June: its file is recent, its calls are not.
 	write(".codex/sessions/2026/06/01/rollout-x.jsonl", codexFunctionCalls)
 	write(".codex/archived_sessions/rollout-y.jsonl.zst", "compressed")
+	oldArchive := write(".codex/archived_sessions/rollout-z.jsonl.zst", "compressed, before the window")
+	if err := os.Chtimes(oldArchive, past, past); err != nil {
+		t.Fatal(err)
+	}
 	write(".claude/projects/p/notes.txt", "not a session")
 
 	var ids []string
@@ -174,7 +178,7 @@ func TestWalkWindowDuplicatesAndCompressedFiles(t *testing.T) {
 	// With no window every call is read, the old ones and Codex's included.
 	n := 0
 	st = Walk(Sources(home, nil), time.Time{}, func(Call) { n++ })
-	if n != 5+2 || st.Sessions["codex"] != 1 {
+	if n != 5+2 || st.Sessions["codex"] != 1 || st.Compressed != 2 {
 		t.Errorf("all calls: %d, stats %+v", n, st)
 	}
 	// CODEX_HOME and CLAUDE_CONFIG_DIR move the session directories.

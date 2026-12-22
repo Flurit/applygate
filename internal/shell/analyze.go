@@ -148,6 +148,11 @@ type Result struct {
 	// Notes explain constructs that were examined and found harmless, such
 	// as an interpreter body that mentions a tool but can only edit files.
 	Notes []string
+	// OnMounts are the other commands run in a container whose words may name
+	// host files, through a mount. They are not invocations on this machine:
+	// only the rules for guard files and state files apply to them. Paths are
+	// the host's, and a word that names nothing on the host is empty.
+	OnMounts []Invocation
 }
 
 // Options control resolution.
@@ -260,6 +265,9 @@ type state struct {
 	// changes what a child sees).
 	allexport bool
 	proc      map[string]string
+	// toHost maps an absolute path of a container to the host path mounted
+	// there; nil outside a container.
+	toHost func(string) (string, bool)
 }
 
 // isExp reports whether a child process sees the variable k.
@@ -1227,6 +1235,10 @@ func (a *analyzer) dirAbs(st *state, p string) string {
 }
 
 func (a *analyzer) abs(st *state, p string) string {
+	if st.toHost != nil && filepath.IsAbs(p) {
+		hp, _ := st.toHost(p) // "" when the path is not on the host
+		return hp
+	}
 	if filepath.IsAbs(p) || st.dir == "" {
 		return PhysicalJoin("", p)
 	}

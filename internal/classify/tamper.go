@@ -772,8 +772,51 @@ func wordsNotLocal(name string, args []shell.Word) map[int]bool {
 		if i := ghAPIEndpoint(args); i >= 0 {
 			out[i] = true
 		}
+	case "docker", "podman", "nerdctl":
+		// The text of sh -c in a container is a command, not a path. When it
+		// only reads, no guard file it names can change.
+		for i := 0; i+2 < len(args); i++ {
+			if containerShells[shell.ProgName(args[i].Text)] && args[i].Resolved && (args[i+1].Text == "-c" || args[i+1].Text == "-lc") &&
+				args[i+2].Resolved && readOnlyShellText(args[i+2].Text) {
+				out[i+2] = true
+				break
+			}
+		}
 	}
 	return out
+}
+
+var containerShells = map[string]bool{"sh": true, "bash": true, "ash": true, "dash": true}
+
+// containerReaders are the programs readOnlyShellText accepts: none of them
+// writes a file or runs a program, whatever its options.
+var containerReaders = map[string]bool{"cat": true, "head": true, "tail": true, "ls": true, "stat": true, "wc": true, "diff": true, "cmp": true,
+	"test": true, "[": true, "readlink": true, "realpath": true, "basename": true, "dirname": true, "du": true, "echo": true, "jq": true,
+	"grep": true, "egrep": true, "fgrep": true, "sha256sum": true, "md5sum": true, "cut": true, "tr": true, "true": true, "pwd": true}
+
+// readOnlyShellText reports whether every program a shell command line runs
+// is one of containerReaders, with nothing the analysis could not follow and
+// no redirect to a file other than /dev/null. A change to PATH or to
+// the loader's variables could put other code behind any of the names.
+func readOnlyShellText(text string) bool {
+	if strings.Contains(text, "PATH") || strings.Contains(text, "LD_") {
+		return false
+	}
+	res := shell.Analyze(text, shell.Options{Dir: "/", ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }})
+	if len(res.Problems) > 0 || len(res.Invocations) == 0 {
+		return false
+	}
+	for _, inv := range res.Invocations {
+		if len(inv.Args) > 0 && (!inv.Args[0].Resolved || strings.Contains(inv.Args[0].Text, "/") || !containerReaders[inv.Args[0].Text]) {
+			return false
+		}
+		for _, r := range inv.Redirs {
+			if r.Write && (!r.Target.Resolved || r.Target.Text != "/dev/null" && !strings.HasPrefix(r.Target.Text, "&")) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // excludeWords marks the --exclude patterns of args in out. taken is the

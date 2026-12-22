@@ -240,6 +240,9 @@ func (r ShareReport) writeText(w io.Writer, m *Merged) {
 	}
 
 	fmt.Fprintf(w, "\nsessions           %s (claude %s, codex %s)\n", num(r.Sessions["claude"]+r.Sessions["codex"]), num(r.Sessions["claude"]), num(r.Sessions["codex"]))
+	if n := r.CompressedNotRead; n > 0 {
+		fmt.Fprintf(w, "  not read         %s compressed session file%s, in none of the counts here\n", num(n), plural(n))
+	}
 	fmt.Fprintf(w, "tool calls         %s; judged %s; directory gone %s; decision failed %s\n", num(r.ToolCalls), num(r.Judged), num(r.DirectoryGone), num(r.DecisionFailed))
 	if m == nil {
 		fmt.Fprintf(w, "repositories       %s, %s with a trusted config\n", num(r.Repositories), num(r.ReposTrustedConfig))

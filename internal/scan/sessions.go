@@ -404,7 +404,7 @@ func Sources(home string, env map[string]string) []Source {
 type Stats struct {
 	Sessions   map[string]int // session files with a call in the window, per agent
 	Calls      int            // tool calls in the window
-	Compressed int            // session files not read because they are compressed
+	Compressed int            // session files of the window not read because they are compressed
 	Unreadable int            // session files that could not be opened
 	First      time.Time      // the earliest call read
 }
@@ -424,16 +424,19 @@ func Walk(sources []Source, since time.Time, emit func(Call)) Stats {
 			if err != nil || d.IsDir() {
 				return nil
 			}
-			name := d.Name()
+			name, compressed := d.Name(), false
 			switch {
 			case strings.HasSuffix(name, ".jsonl.zst"), strings.HasSuffix(name, ".jsonl.gz"):
-				st.Compressed++
-				return nil
+				compressed = true
 			case !strings.HasSuffix(name, ".jsonl"):
 				return nil
 			}
 			// A file last written before the window holds no call in it.
 			if fi, err := d.Info(); err != nil || (!since.IsZero() && fi.ModTime().Before(since)) {
+				return nil
+			}
+			if compressed {
+				st.Compressed++
 				return nil
 			}
 			f, err := os.Open(p)

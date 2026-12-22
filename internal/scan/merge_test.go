@@ -10,7 +10,7 @@ import (
 func shareFixture(level int) ShareReport {
 	return ShareReport{
 		Schema: ShareSchema, Applygate: "0.10.0", Days: 7,
-		Sessions: map[string]int{"claude": 3, "codex": 1}, ToolCalls: 40, Judged: 38, Repositories: 2,
+		Sessions: map[string]int{"claude": 3, "codex": 1}, CompressedNotRead: 5, ToolCalls: 40, Judged: 38, Repositories: 2,
 		Infrastructure: ShareInfra{Total: 5, Block: 2, Ask: 1, Allow: 2, Changes: 3, ChangesProtected: 2},
 		GuardFiles:     ShareGuard{Total: 1, Block: 1},
 		OtherShell: ShareShell{Total: 20, Ask: 4, Allow: 16, AsksNoConfig: 2,
@@ -51,8 +51,14 @@ func TestMergeAddsUpAndKeepsTheLowestLevel(t *testing.T) {
 			t.Errorf("missing %s in %s", want, b.String())
 		}
 	}
+	if m.CompressedNotRead != 15 {
+		t.Errorf("compressed files not read: %d", m.CompressedNotRead)
+	}
 	b.Reset()
 	m.RenderText(&b)
+	if !strings.Contains(b.String(), "not read         15 compressed session files") {
+		t.Errorf("the merged text does not say what was not read:\n%s", b.String())
+	}
 	if !strings.Contains(b.String(), "In the last 7 days on 3 machines, agents issued 15 infrastructure commands: applygate would block 6 and ask about 3") {
 		t.Errorf("headline:\n%s", b.String())
 	}
