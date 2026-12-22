@@ -325,7 +325,7 @@ func TestRenderShareHoldsCountsOnly(t *testing.T) {
 	add("claude", "/home/u/acme-web", "/home/u/acme-web", true, entry("git status", policy.Allow))
 	add("claude", "/home/u/acme-web", "/home/u/acme-web", true, decisionlog.Entry{Tool: "Read", Paths: []string{"/home/u/acme-web/a.js"}, Verdict: policy.Allow})
 	s.Gone = 2
-	s.Stats = Stats{Sessions: map[string]int{"claude": 3, "codex": 1}, Calls: 40}
+	s.Stats = Stats{Sessions: map[string]int{"claude": 3, "codex": 1}, Calls: 40, Compressed: 528}
 	s.Exposure = &Exposure{Audited: true, Level: 1, CredsOK: 2, CredsFail: 1, CredsUnchecked: 1, CredsUnplaced: 3, Checks: []Check{
 		{1, "ok", "managed install checked"},
 		{2, "FAIL", "aws profile acme-prod-admin: arn:aws:iam::111111111111:user/admin: allowed without MFA"},
@@ -340,7 +340,7 @@ func TestRenderShareHoldsCountsOnly(t *testing.T) {
 		"applygate 0.6.0 scan summary, the last 30 days\n" +
 			"In the last 30 days, agents issued 3 infrastructure commands: applygate would block 1 and ask about 1; " +
 			"1 call touched agent settings or applygate's own files, and it would block 1.\nCounts only:",
-		"sessions           4 (claude 3, codex 1)",
+		"sessions           4 (claude 3, codex 1)\n  not read         528 compressed session files, in none of the counts here\n",
 		"tool calls         40; judged 8; directory gone 2; decision failed 0",
 		"repositories       2, 1 with a trusted config",
 		"infrastructure     3: block 1, ask 1, allow 0, saved plans 1",

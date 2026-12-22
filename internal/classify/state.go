@@ -315,8 +315,9 @@ func namedState(name string, args []shell.Word, dir string, opt Options) string 
 		}
 		return ""
 	}
-	for _, w := range args {
-		if !w.Resolved || w.Text == "" {
+	notLocal := wordsNotLocal(name, args)
+	for i, w := range args {
+		if !w.Resolved || w.Text == "" || notLocal[i] {
 			continue
 		}
 		t := w.Text

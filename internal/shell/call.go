@@ -56,7 +56,7 @@ func (a *analyzer) call(args []Word, redirs []Redir, cmdSt, st *state, via []str
 	for j := n0; j < len(a.res.Invocations); j++ {
 		inv := &a.res.Invocations[j]
 		if len(inv.Via) > len(via) {
-			if l := inv.Via[len(via)]; (!strings.Contains(l, "(unrecognized wrapper)") || strings.Contains(l, "(runner)")) && !strings.HasPrefix(l, "alias ") && !strings.HasPrefix(l, "function ") {
+			if l := inv.Via[len(via)]; (!strings.Contains(l, "(unrecognized wrapper)") || strings.Contains(l, "(runner)")) && !strings.HasPrefix(l, "alias ") && !strings.HasSuffix(l, partlyFollowed) && !strings.HasPrefix(l, "function ") {
 				followed = true
 			}
 		} else if own < 0 && len(inv.Args) == len(args) && len(inv.Args) > 0 && inv.Args[0].Text == args[0].Text && len(inv.Via) == len(via) {

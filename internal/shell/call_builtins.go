@@ -77,6 +77,9 @@ func (a *analyzer) directoryBuiltin(c *callCtx) (handled bool) {
 			// From a directory the host did not report, a relative cd leads
 			// to a place that is not known.
 			st.dir = ""
+		case st.toHost != nil && (target == "" || strings.HasPrefix(target, "~")):
+			// A home directory in a container is not on the host.
+			st.dir = ""
 		case target == "" || target == "~":
 			st.dir = a.opt.Env["HOME"]
 		case target == "-":
@@ -104,6 +107,9 @@ func (a *analyzer) directoryBuiltin(c *callCtx) (handled bool) {
 			st.dir = a.dirAbs(st, target)
 			if filepath.IsAbs(target) {
 				st.approx = false
+			}
+			if st.toHost != nil && filepath.IsAbs(target) {
+				logical = st.dir // a container's path, mapped to the host's
 			}
 			if !physical && !samePlace(filepath.Clean(logical), st.dir) {
 				// cd follows .. in the text of the path, cd -P (and set -P)

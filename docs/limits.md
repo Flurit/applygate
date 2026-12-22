@@ -130,10 +130,11 @@ This page lists what applygate does not see, cover or guarantee, the harmless co
 ### Containers and remote shells
 
 - **`ssh host '…'`** is analyzed with an unknown directory, which is protected in strict mode.
-- **Images.** `docker run … hashicorp/terraform …` is unwrapped only when the image name contains `terraform`, `tofu` or `terragrunt`. The image of `docker`, `podman` and `nerdctl run` or `create` is the first word after the options, not a later word that mentions terraform.
+- **Images.** An image whose name contains `terraform`, `tofu` or `terragrunt` runs that program, unless `--entrypoint` names another. An image with any other name that has Terraform as its entrypoint is not recognised. The image of `docker`, `podman` and `nerdctl run` or `create` is the first word after the options, not a later word that mentions terraform.
 - **Directories.** A Terraform container is judged in the host directory mounted at its `-w`. Without both a mount and `-w`, its directory is unknown. The container's own filesystem is not mapped except through `-v` and `--mount`.
 - **Options.** Container options glued to their value (`-eVAR=val`, `-ieVAR=val`) are read.
-- **`docker exec CONTAINER terraform …`** is judged in an unknown directory. `docker exec CONTAINER sh -c '…'` is a program the analysis does not follow.
+- **`docker exec CONTAINER terraform …`** is judged in an unknown directory, which is protected in strict mode.
+- **Shells and wrappers in a container** (`docker exec CONTAINER sh -c '…'`, `docker run --entrypoint sh IMAGE -c '…'`, a here-document or a pipe into `sh`, `env`, `timeout`, `sudo`, `nice`, `nohup`, `tini`, `gosu` and the like) are followed only as far as finding Terraform, OpenTofu and Terragrunt. A script file is read when a mount maps it to the host. What else runs there (`aws`, `kubectl`, database clients, programs that write files) is not judged, and neither is a script inside the image, an entrypoint the image sets itself, or a compose file's `command`.
 
 ### Options that run programs
 

@@ -83,8 +83,8 @@ func TestMakeJobsOptionIsOptional(t *testing.T) {
 func TestContainerImageIsFirstWord(t *testing.T) {
 	for _, cmd := range []string{
 		"docker run --rm -v /p:/w alpine rm /w/terraform.tfstate",
-		"docker run --rm alpine sh -c 'terraform destroy'",
-		"docker exec ctr sh -c 'terraform destroy'",
+		"docker run --rm alpine sh -c 'echo terraform destroy; rm -rf /srv/terraform'",
+		"docker exec ctr sh -c 'grep terraform /etc/hosts'",
 	} {
 		res := Analyze(cmd, Options{Dir: "/w", ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }})
 		for _, inv := range res.Invocations {

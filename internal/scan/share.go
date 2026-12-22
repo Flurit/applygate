@@ -19,11 +19,15 @@ type ShareReport struct {
 	// Days is how many days back the scan read; 0 means every session kept.
 	Days int `json:"days"`
 
-	Sessions       map[string]int `json:"sessions"` // per agent: claude, codex
-	ToolCalls      int            `json:"tool_calls"`
-	Judged         int            `json:"judged"`
-	DirectoryGone  int            `json:"directory_gone"`
-	DecisionFailed int            `json:"decision_failed"`
+	Sessions map[string]int `json:"sessions"` // per agent: claude, codex
+	// CompressedNotRead is how many session files last written in the window
+	// are compressed archives, which the scan does not read. Their calls are
+	// in no other count.
+	CompressedNotRead int `json:"compressed_sessions_not_read"`
+	ToolCalls         int `json:"tool_calls"`
+	Judged            int `json:"judged"`
+	DirectoryGone     int `json:"directory_gone"`
+	DecisionFailed    int `json:"decision_failed"`
 
 	Repositories       int `json:"repositories"`
 	ReposTrustedConfig int `json:"repositories_with_trusted_config"`
@@ -90,6 +94,7 @@ type ShareChecks struct {
 func (s Summary) Share(o RenderOptions) ShareReport {
 	r := ShareReport{Schema: ShareSchema, Applygate: o.Version, Days: o.Days}
 	r.Sessions = map[string]int{"claude": s.Stats.Sessions["claude"], "codex": s.Stats.Sessions["codex"]}
+	r.CompressedNotRead = s.Stats.Compressed
 	r.ToolCalls = s.Stats.Calls
 	r.DirectoryGone = s.Gone
 

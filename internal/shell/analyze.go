@@ -260,6 +260,9 @@ type state struct {
 	// changes what a child sees).
 	allexport bool
 	proc      map[string]string
+	// toHost maps an absolute path of a container to the host path mounted
+	// there; nil outside a container.
+	toHost func(string) (string, bool)
 }
 
 // isExp reports whether a child process sees the variable k.
@@ -1227,6 +1230,10 @@ func (a *analyzer) dirAbs(st *state, p string) string {
 }
 
 func (a *analyzer) abs(st *state, p string) string {
+	if st.toHost != nil && filepath.IsAbs(p) {
+		hp, _ := st.toHost(p) // "" when the path is not on the host
+		return hp
+	}
 	if filepath.IsAbs(p) || st.dir == "" {
 		return PhysicalJoin("", p)
 	}

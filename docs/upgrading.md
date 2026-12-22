@@ -2,6 +2,14 @@
 
 What to do when you upgrade from an earlier release. Every change is in [CHANGELOG.md](../CHANGELOG.md).
 
+## To v0.11.1
+
+A security fix; nothing needs doing beyond installing it. Hooks, configs and trust carry over as they are.
+
+- **Blocked or asked about now:** Terraform, OpenTofu or Terragrunt run in a container through a shell or `--entrypoint` (`docker exec tools sh -c 'terraform apply'`). `docker exec` has no known directory, which is protected in strict mode, so a destroy there is blocked and an apply asks. To have a container judged by a directory's own environment, use `docker run` with a mount and `-w`.
+- **Fewer false blocks:** `docker exec CONTAINER sh -c '…'` that only reads files under `.terraform` or a guard file's name.
+- **`applygate scan --share --json`** has a new field, `compressed_sessions_not_read`. The schema number is unchanged, and `scan --merge` takes files from both versions.
+
 ## To v0.11.0
 
 Database clients, ORM and migration tools are judged now, and package scripts are followed into what they run, so more commands are blocked or asked about, most of them in repositories with no `.applygate.yaml`. Nothing needs doing unless one of the costs below lands on a command you run often. Hooks, configs and trust carry over as they are, and the plugin exception under v0.6.1 below holds here too.

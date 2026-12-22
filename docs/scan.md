@@ -61,6 +61,7 @@ It is meant for telling someone outside your organization, such as the applygate
   "applygate": "0.10.0",
   "days": 30,
   "sessions": {"claude": 41, "codex": 9},
+  "compressed_sessions_not_read": 0,
   "tool_calls": 3120, "judged": 3102, "directory_gone": 18, "decision_failed": 0,
   "repositories": 6, "repositories_with_trusted_config": 1,
   "infrastructure": {"total": 57, "block": 3, "ask": 9, "allow": 41, "saved_plans": 4,
@@ -165,7 +166,7 @@ A call that appears in two session files, as after a resumed session, is counted
 - **Applying a saved plan** is counted apart: the verdict depends on what the plan held, and a past plan is not kept.
 - **Codex commands are judged as its hook sees them.** Codex runs a command in the directory the model chose but tells the hook only the session's directory ([limits.md](limits.md), "When the host does not report the command's directory"), so a Codex command is judged at the most protected tier under the session root, as it would be live. The report shows the directory the command ran in.
 - **Codex session formats.** The reader was checked against sessions written by Codex 0.162 to 0.166. Most hold a record of every completed command. Some `codex exec` sessions hold only the model's tool calls written as JavaScript; there a command is read when it is a plain string (`tools.exec_command({cmd:"..."})`) and left out when it is built at run time, and file edits are not read. Versions that recorded commands as model function calls are read from that format's shape and a test fixture, not from real sessions.
-- **Compressed archives** (`~/.codex/archived_sessions/*.jsonl.zst`) are not read; the report says how many there are.
+- **Compressed archives** (`~/.codex/archived_sessions/*.jsonl.zst`) are not read; the report, `--share` and `--merge` say how many were last written in the window. A machine whose Codex sessions are all archived shows 0 Codex sessions, so read the two numbers together.
 - **The boundary is this machine's, today.** The checks read the user config and the working directory `scan` runs in, like `doctor --boundary`, and say nothing about the machine a past session ran on. `--dir` does not narrow them.
 - **The credential audit has the limits of `doctor --boundary`** ([boundary.md](boundary.md), "What the check does and does not cover"): the Azure audit is tested with stubs only, the Kubernetes audit has run against one local kind cluster and no managed one, a credential in no environment the config names counts as unclear, and an MCP server with its own credentials is not seen.
 - **Other agents** (Cursor, Copilot CLI, Gemini CLI and the rest) are not read.
