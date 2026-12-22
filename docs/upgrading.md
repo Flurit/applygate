@@ -4,9 +4,10 @@ What to do when you upgrade from an earlier release. Every change is in [CHANGEL
 
 ## To v0.11.1
 
-A security fix; nothing needs doing beyond installing it. Hooks, configs and trust carry over as they are.
+Two security fixes; nothing needs doing beyond installing it. Hooks, configs and trust carry over as they are.
 
 - **Blocked or asked about now:** Terraform, OpenTofu or Terragrunt run in a container through a shell or `--entrypoint` (`docker exec tools sh -c 'terraform apply'`). `docker exec` has no known directory, which is protected in strict mode, so a destroy there is blocked and an apply asks. To have a container judged by a directory's own environment, use `docker run` with a mount and `-w`.
+- **Blocked now:** a container command that changes a guard file through a mount, or that reaches a whole mounted directory holding one (`docker run -v $PWD:/w alpine chown -R 1000 /w`), as the same command is on the host. Name the subdirectories instead.
 - **Fewer false blocks:** `docker exec CONTAINER sh -c '…'` that only reads files under `.terraform` or a guard file's name.
 - **`applygate scan --share --json`** has a new field, `compressed_sessions_not_read`. The schema number is unchanged, and `scan --merge` takes files from both versions.
 

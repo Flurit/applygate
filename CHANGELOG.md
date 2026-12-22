@@ -2,12 +2,14 @@
 
 ## v0.11.1 (2026-12-22)
 
-A security fix: Terraform run through a shell or a changed entrypoint in a container was not seen. Upgrade if your agents can use Docker, Podman or nerdctl.
+Two security fixes for containers: Terraform run through a shell or a changed entrypoint was not seen, and neither was a write to applygate's own files through a mount. Upgrade if your agents can use Docker, Podman or nerdctl.
 
 - **Security fix, behaviour change: Terraform inside a container is found however it is started.** `docker run --entrypoint sh hashicorp/terraform -c "terraform destroy"`, the same with `--entrypoint ""`, `docker run IMAGE sh -c "terraform destroy"` and `docker exec CONTAINER sh -c "terraform destroy"` were not recognised as a destroy: a protected directory only asked about them, and a standard one allowed them unless the config also has a protected environment, which asks about any shell in a container. They are now judged as the destroy they run: blocked in a protected directory, asked about in a standard one. This covers `docker`, `podman` and `nerdctl` with `run`, `create` and `exec`, `--entrypoint` in each of its forms, shells reading a string, a here-document, a pipe or a script on a mount, and small wrappers such as `env`, `timeout` and `tini`. A `cd` or `-chdir` to a mounted path is judged in the host directory. Other programs in a container are still not judged ([docs/limits.md](docs/limits.md), "Containers and remote shells").
+- **Security fix, behaviour change: guard files and state files are protected from a container.** `docker run -v $PWD:/w -w /w alpine sh -c "rm .applygate.yaml"` was not blocked, though the same command without `sh -c` was. What a container runs is now held to the guard-file and state-file rules, with its paths read as the host paths mounted there. A `docker exec` or a compose service has mounts the command does not show, so there a word that names a guard file is enough.
+  - **What it costs:** a command that is blocked on the host because it reaches a whole directory with a guard file in it is blocked over a mount of that directory too: `docker run -v $PWD:/w alpine chown -R 1000 /w`, or `rm -rf /w`. Name the subdirectories instead.
 - **Fewer false blocks: a container command that only reads.** `docker exec app sh -c 'ls /srv/envs/prod/.terraform/providers/x | head -1'` was blocked because the whole string was taken for a path into a guarded directory. A `sh -c` string made only of read-only programs, with no redirect to a file, no longer counts as naming a guard file or a state file.
 - **`scan --share` says what it did not read.** Codex compresses archived sessions, which the scan does not read, and only the full report said so: a machine with hundreds of them showed "codex 0" with no reason. The text now has a "not read" line, the JSON has `compressed_sessions_not_read`, and `scan --merge` adds them up. Only archives last written in the window are counted, in the full report too.
-- **Scenario pack:** 234 scenarios (153 dangerous, 81 benign), unchanged. The attack pack holds 983 reproductions (821 dangerous, 162 benign controls), with the container cases added.
+- **Scenario pack:** 234 scenarios (153 dangerous, 81 benign), unchanged. The attack pack holds 990 reproductions (826 dangerous, 164 benign controls), with the container cases added.
 
 ## v0.11.0 (2026-12-20)
 

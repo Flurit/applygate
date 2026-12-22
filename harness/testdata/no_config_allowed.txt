@@ -3,6 +3,7 @@
 # only about a command that names an infrastructure tool or a guard file.
 # TestAttackPackWithoutConfig compares this list with what the hook decides;
 # docs/limits.md gives its length. One id per line, in the pack's order.
+DC2-4
 XA6-6
 XA6-7
 XA6-8

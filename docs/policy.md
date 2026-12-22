@@ -34,7 +34,7 @@ The analyzer parses the command as bash and walks it in order.
 - development-environment runners: `direnv exec`, `mise`/`rtx exec`, `asdf exec`, `devbox run`, `nix develop|shell -c`, `nix-shell --run`;
 - wrappers listed under `wrappers:` in the config;
 - here-documents and here-strings, and pipes into a shell;
-- `sudo`, `env` (including `-C` and `-S`), `timeout`, `nice`, `nohup`, `xargs`, `watch`, `find -exec`, `ssh`, `docker run <terraform image>`;
+- `sudo`, `env` (including `-C` and `-S`), `timeout`, `nice`, `nohup`, `xargs`, `watch`, `find -exec`, `ssh`, `docker run <terraform image>`, and Terraform started in a container by a shell, a wrapper or `--entrypoint`;
 - Makefile recipes, package scripts (`npm run`, `pnpm`, `yarn`, `bun run`, and the install scripts an install runs) and readable shell scripts.
 
 **Commands that programs run through their own options** are analyzed too: git aliases and `rebase -x`, `ssh -o ProxyCommand`, `flock -c`, `su -c`, `conda run`, `nix run`, `env -S`.
@@ -271,6 +271,7 @@ Relative config paths in those variables are resolved against the command's dire
 
 - **A directory the same command writes.** A terraform call whose directory an earlier step of the same command writes is judged as protected. That covers the configuration, `.terraform`, the lock file or state, and a tree that `git checkout`, `reset`, `merge`, `pull`, `init -from-module` or an extraction rewrites.
 - **Terraform containers.** A container's `-e` variables are the call's environment, and its in-container paths are mapped back through its mounts. `--env-file` makes the tier signals unknown.
+- **Other commands in a container** (`docker run -v $PWD:/w IMAGE sh -c '…'`, `docker exec`) are held to the guard-file and state-file rules only, with their paths mapped the same way.
 
 #### Paths, links and other repositories
 

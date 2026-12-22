@@ -22,12 +22,13 @@ func (a *analyzer) container(args []Word, redirs []Redir, cmdSt, st *state, via 
 	// after the options that is not an option's value, and exec has a
 	// container name instead. A later word that mentions terraform (a path in
 	// the container) is not an image.
-	sub, start := "", 0
+	sub, start, compose := "", 0, false
 	for i := 1; i < len(args); i++ {
 		if strings.HasPrefix(args[i].Text, "-") {
 			continue
 		}
 		if sub == "" && (args[i].Text == "container" || args[i].Text == "compose") {
+			compose = args[i].Text == "compose"
 			sub = args[i].Text
 			continue
 		}
@@ -80,16 +81,22 @@ func (a *analyzer) container(args []Word, redirs []Redir, cmdSt, st *state, via 
 	if len(r) == 0 || !r[0].Resolved {
 		return
 	}
-	cs, toHost := a.containerState(opts, cmdSt)
+	cs, m := a.containerState(opts, cmdSt)
+	// A container that exists already and a compose service have mounts this
+	// command does not show.
+	m.unknown = m.unknown || sub == "exec" || compose
+	toHost := m.toHost
 	name := base(r[0].Text)
 	if tfEngines[name] {
 		a.call(append(r[:1:1], hostWords(r[1:], toHost)...), redirs, cs, cs, append(via, label), depth+1, stdin{})
 		return
 	}
-	if !shells[name] && !containerWrappers[name] && !strings.Contains(r[0].Text, "/") {
+	via = append(via, label+partlyFollowed)
+	if !shells[name] && !containerWrappers[name] && !strings.Contains(r[0].Text, "/") && a.guardIn(joinWords(r)) == "" {
+		a.onMount(Invocation{Args: r, Dir: cs.dir, Via: append([]string(nil), via...)}, cmdSt, m)
 		return
 	}
-	a.inContainer(r, cs, toHost, append(via, label+partlyFollowed), depth+1, in)
+	a.inContainer(r, cs, cmdSt, m, via, depth+1, in)
 }
 
 // partlyFollowed ends the Via label of a container command whose other
@@ -103,20 +110,21 @@ var containerWrappers = toSet("env", "timeout", "sudo", "nohup", "nice", "busybo
 var engineWord = regexp.MustCompile(`(?i)\b(terraform|tofu|terragrunt)\b`)
 
 // inContainer analyzes a command that a shell or a wrapper runs in a
-// container and keeps what concerns Terraform. The rest (rm, a redirect, a
-// program the analysis has no shape for) acts on the container's files, not
-// the host's, so it is dropped, along with the writes it notes. The caller's
-// invocation is not marked as followed, because of what is dropped.
-func (a *analyzer) inContainer(r []Word, cs *state, toHost func(string) (string, bool), via []string, depth int, in stdin) {
+// container. Terraform is reported as an invocation. The rest acts on the
+// container's files, so it is kept only as far as it may reach the host's
+// (onMount), and the writes it notes are dropped. The caller's invocation is
+// not marked as followed, because of what is dropped.
+func (a *analyzer) inContainer(r []Word, cs, host *state, m mounts, via []string, depth int, in stdin) {
 	res, written, unknown := a.res, a.written, a.writtenUnknown
 	a.res, a.written, a.writtenUnknown = &Result{}, maps.Clone(written), unknown
-	cs.toHost = toHost
+	cs.toHost = m.toHost
 	a.call(r, nil, cs, cs, via, depth, in)
 	sub := a.res
 	a.res, a.written, a.writtenUnknown = res, written, unknown
 
 	named := engineWord.MatchString(joinWords(r) + "\n" + in.text)
 	for _, inv := range sub.Invocations {
+		a.onMount(inv, host, m)
 		if len(inv.Args) == 0 {
 			continue
 		}
@@ -127,14 +135,83 @@ func (a *analyzer) inContainer(r []Word, cs *state, toHost func(string) (string,
 		} else if !tfEngines[base(inv.Args[0].Text)] {
 			continue
 		}
-		inv.Args = append(inv.Args[:1:1], hostWords(inv.Args[1:], toHost)...)
+		inv.Args = append(inv.Args[:1:1], hostWords(inv.Args[1:], m.toHost)...)
 		inv.Redirs = nil
 		a.res.Invocations = append(a.res.Invocations, inv)
 	}
 	for _, p := range sub.Problems {
-		if engineWord.MatchString(p.Text) || p.AnyDir && named {
+		if engineWord.MatchString(p.Text) || p.AnyDir && named || p.Guard != "" && (m.unknown || len(m.list) > 0) {
 			a.res.Problems = append(a.res.Problems, p)
 		}
+	}
+}
+
+// onMount records an invocation of a container for the guard-file and
+// state-file rules, with its words as the host's paths. Where the mounts or
+// the working directory are not known, a word counts only when it names a
+// guard file: it is then read as one of the host's, from the directory the
+// command is started in.
+func (a *analyzer) onMount(inv Invocation, host *state, m mounts) {
+	if !m.unknown && len(m.list) == 0 {
+		return
+	}
+	if inv.Followed {
+		inv.Args = nil // what it runs is recorded on its own; its redirects are not
+	}
+	// path maps one path, and says whether it may be on the host.
+	path := func(p string) (string, bool) {
+		if strings.HasPrefix(p, "/") {
+			if hp, ok := m.toHost(p); ok {
+				return hp, true
+			}
+			return p, m.unknown && a.guardIn(p) != ""
+		}
+		if inv.Dir != "" {
+			return p, true
+		}
+		if (m.unknown || !m.workdir) && a.guardIn(p) != "" {
+			return a.abs(host, p), true
+		}
+		return "", false
+	}
+	any := false
+	word := func(w Word) Word {
+		t := w.Text
+		pre := ""
+		if k, v, eq := strings.Cut(t, "="); eq && v != "" && !strings.Contains(k, "/") {
+			pre, t = k+"=", v // --output=FILE, of=FILE
+		} else if strings.HasPrefix(t, "-") {
+			return w
+		}
+		hp, ok := path(t)
+		if !ok {
+			return Word{}
+		}
+		any = true
+		out := Word{Text: pre + hp, Resolved: w.Resolved, Prefix: pre + hp}
+		if !w.Resolved {
+			lit, ok := path(strings.TrimPrefix(w.Prefix, pre))
+			if w.Prefix == "" || !ok {
+				lit = ""
+			}
+			out.Prefix = pre + lit
+		}
+		return out
+	}
+	c := Invocation{Dir: inv.Dir, Via: inv.Via, Stdin: inv.Stdin}
+	if len(inv.Args) > 0 {
+		c.Args = append(c.Args, inv.Args[0])
+		for _, w := range inv.Args[1:] {
+			c.Args = append(c.Args, word(w))
+		}
+	}
+	for _, r := range inv.Redirs {
+		if r.Target = word(r.Target); r.Target.Text != "" {
+			c.Redirs = append(c.Redirs, r)
+		}
+	}
+	if any || inv.Dir != "" {
+		a.res.OnMounts = append(a.res.OnMounts, c)
 	}
 }
 
@@ -186,14 +263,25 @@ func entrypoint(opts []Word) (ep []Word, set bool) {
 	return ep, set
 }
 
+type mount struct{ src, dst string }
+
+// mounts are the host paths a container sees.
+type mounts struct {
+	list    []mount
+	toHost  func(string) (string, bool) // a container path as the host's
+	unknown bool                        // there may be others
+	workdir bool                        // -w names the working directory
+}
+
 // containerState is the state a container's command starts in: the host
 // directory mounted at its working directory, and the variables -e sets.
 // -e NAME passes the host's value (unknown here), and --env-file sets what a
 // file says, any tier signal among them.
-func (a *analyzer) containerState(opts []Word, cmdSt *state) (*state, func(string) (string, bool)) {
+func (a *analyzer) containerState(opts []Word, cmdSt *state) (*state, mounts) {
 	cs := cmdSt.clone()
-	dir, toHost := a.containerDir(opts, cmdSt)
+	dir, m := a.containerDir(opts, cmdSt)
 	cs.dir = dir
+	toHost := m.toHost
 	// The host shell's functions and aliases do not exist in the container.
 	cs.funcs, cs.aliases, cs.hashed = map[string]*syntax.Stmt{}, map[string]string{}, nil
 	for k := 0; k < len(opts); k++ {
@@ -234,7 +322,7 @@ func (a *analyzer) containerState(opts []Word, cmdSt *state) (*state, func(strin
 			}
 		}
 	}
-	return cs, toHost
+	return cs, m
 }
 
 // hostWords maps the absolute paths in a container command's arguments: those
@@ -313,9 +401,9 @@ func splitShortOpts(opts []Word) []Word {
 // (unknown) when that cannot be followed. Without both a mount and a
 // working directory the command runs in the image's own directory, which is
 // not the host's either.
-func (a *analyzer) containerDir(opts []Word, cmdSt *state) (string, func(string) (string, bool)) {
-	type mount struct{ src, dst string }
-	var mounts []mount
+func (a *analyzer) containerDir(opts []Word, cmdSt *state) (string, mounts) {
+	var list []mount
+	from := false
 	wd, ok := "", true
 	val := func(i int, name string) (string, int) {
 		t := opts[i].Text
@@ -339,7 +427,7 @@ func (a *analyzer) containerDir(opts []Word, cmdSt *state) (string, func(string)
 			src, dst, found := strings.Cut(v, ":")
 			if found {
 				dst, _, _ = strings.Cut(dst, ":")
-				mounts = append(mounts, mount{src, dst})
+				list = append(list, mount{src, dst})
 			}
 		case "--mount":
 			v, j := val(i, f)
@@ -354,7 +442,9 @@ func (a *analyzer) containerDir(opts []Word, cmdSt *state) (string, func(string)
 					m.dst = x
 				}
 			}
-			mounts = append(mounts, m)
+			list = append(list, m)
+		case "--volumes-from":
+			from = true
 		case "-w", "--workdir":
 			wd, i = val(i, f)
 		}
@@ -364,12 +454,12 @@ func (a *analyzer) containerDir(opts []Word, cmdSt *state) (string, func(string)
 			return "", false
 		}
 		best := -1
-		for k, m := range mounts {
+		for k, m := range list {
 			if m.src == "" || m.dst == "" {
 				continue
 			}
 			if p == m.dst || strings.HasPrefix(p, strings.TrimSuffix(m.dst, "/")+"/") {
-				if best < 0 || len(m.dst) > len(mounts[best].dst) {
+				if best < 0 || len(m.dst) > len(list[best].dst) {
 					best = k
 				}
 			}
@@ -377,15 +467,16 @@ func (a *analyzer) containerDir(opts []Word, cmdSt *state) (string, func(string)
 		if best < 0 {
 			return "", false
 		}
-		m := mounts[best]
+		m := list[best]
 		rel := strings.TrimPrefix(strings.TrimPrefix(p, m.dst), "/")
 		return a.abs(cmdSt, filepath.Join(m.src, rel)), true
 	}
-	if !ok || wd == "" || !path.IsAbs(wd) {
-		return "", toHost
+	m := mounts{list: list, toHost: toHost, unknown: !ok || from, workdir: path.IsAbs(wd)}
+	if !ok || !m.workdir {
+		return "", m
 	}
 	d, _ := toHost(wd)
-	return d, toHost
+	return d, m
 }
 
 // containerValued are docker's and podman's run options that take the next

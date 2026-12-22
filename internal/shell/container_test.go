@@ -101,3 +101,45 @@ func TestContainerKeepsOnlyTerraform(t *testing.T) {
 		t.Error("a container command that is only partly followed counts as followed")
 	}
 }
+
+// What else a container runs is kept apart, for the guard-file rules, with
+// its words as the host's paths and nothing for a path outside the mounts.
+func TestContainerCommandsOnMounts(t *testing.T) {
+	for _, c := range []struct{ cmd, want string }{
+		{`docker run -v $PWD:/w -w /w alpine sh -c "rm .applygate.yaml"`, "/repo: rm .applygate.yaml"},
+		{`docker run -v $PWD:/w alpine sh -c "rm -rf /w"`, ": rm -rf /repo"},
+		{`docker run -v $PWD:/w alpine rm -rf /w`, ": rm -rf /repo"},
+		{`docker run -v $PWD:/w alpine sh -c "cd /w/sub && dd of=/w/.applygate.yaml"`, "/repo/sub: dd of=/repo/.applygate.yaml"},
+		{`docker run -v $PWD:/w -w /w alpine sh -c "sh -c 'date' > .applygate.yaml"`, "/repo: date; /repo: >.applygate.yaml"},
+		// The working directory or the mounts are not known.
+		{`docker run -v $PWD:/w alpine sh -c "rm .applygate.yaml x"`, ": rm /repo/.applygate.yaml <>"},
+		{`docker exec app sh -c "rm /srv/.applygate.yaml"`, ": rm /srv/.applygate.yaml"},
+		{`docker compose run app sh -c "rm .applygate.yaml"`, ": rm /repo/.applygate.yaml"},
+		// Nothing of the host's.
+		{`docker run alpine sh -c "rm .applygate.yaml"`, ""},
+		{`docker run -v $PWD:/w -w /w alpine sh -c "cd /tmp && rm /etc/.applygate.yaml"`, ""},
+		{`docker exec app sh -c "rm -rf /tmp/x; echo y > z"`, ""},
+	} {
+		res := Analyze(c.cmd, Options{Dir: "/repo", Env: map[string]string{"PWD": "/repo"}, GuardNeedles: []string{".applygate.yaml"},
+			ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }})
+		var got []string
+		for _, inv := range res.OnMounts {
+			var w []string
+			for _, a := range inv.Args {
+				if a.Text == "" {
+					a.Text = "<>"
+				}
+				w = append(w, a.Text)
+			}
+			for _, r := range inv.Redirs {
+				w = append(w, r.Op+r.Target.Text)
+			}
+			if len(w) > 0 {
+				got = append(got, inv.Dir+": "+strings.Join(w, " "))
+			}
+		}
+		if g := strings.Join(got, "; "); g != c.want {
+			t.Errorf("%s\n got %q\nwant %q", c.cmd, g, c.want)
+		}
+	}
+}
