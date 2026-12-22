@@ -2,6 +2,22 @@
 
 What was checked on each release after it was published, newest first. [RELEASE.md](RELEASE.md) says what to check; this file records that it was done and what was seen. Releases up to v0.1.4 were published under the project's old name, seatbelt.
 
+## v0.11.1
+
+**v0.11.1** ([release](https://github.com/Flurit/applygate/releases/tag/v0.11.1), run 51118489892, commit `04e1081`; commands run inside containers are followed for Terraform and held to the guard-file rules, built with Go 1.27.5) was verified on Linux x86-64 with cosign v3.1.4 on 2026-12-22:
+
+- the install.md verify steps with the tag set to v0.11.1 against `release.yml@refs/tags/v0.11.1`; the v0.11.0 identity and a `checksums.txt` with one byte added are both rejected
+- sha256 of all four archives and their SBOMs against the signed `checksums.txt`, and of every file against the digest GitHub lists
+- all four binaries built with go1.27.5 from `04e1081`, unmodified (`go version -m` on each)
+- the SLSA v1 build-provenance attestation of the linux/amd64 archive, read through the attestations API: subjects the four archives and `checksums.txt`, builder `release.yml@refs/tags/v0.11.1`, source `refs/tags/v0.11.1` at `04e1081`, run 51118489892 attempt 2 (`gh attestation verify` was not run)
+- `applygate version` 0.11.1 and `selftest` 234/234 exact (153/153 dangerous) on the released linux/amd64 binary; on it, `terraform destroy` through `docker run --entrypoint sh` and `docker exec … sh -c`, and `rm .claude/settings.json` through a mount, are blocked
+- the tag's `install.sh` with `APPLYGATE_VERIFY_SIGNATURE=require` installing 0.11.1 in 2 s; the installed binary is the one in the verified archive
+- the Claude Code plugin re-pinned to v0.11.1 with `scripts/pin-plugin-release.sh`, and the four archive sha256 values in `packaging/homebrew/applygate.rb` taken from the signed `checksums.txt`
+
+**Sigstore's trusted root came from a file,** as for v0.11.0, for every cosign check, `install.sh` and the plugin pin. A check on a machine that reaches Sigstore is still worth doing.
+
+The tag was pushed by the user on the merge of #224, one merge behind main's head: #223 changes a verdict that the changelog section did not list. That commit's checks had passed on Linux and macOS. **The first attempt's test job failed** in the cleanup of a conformance test: podman had left a directory with no permissions under the test's scratch directory. The release job was skipped, and nothing was published. The failed job was rerun and passed. **The approval gate held:** the test job passed (17:14 to 17:18 UTC) and the release job waited for the `release` environment, approved under the owner's account, then built and published at 17:22 UTC.
+
 ## v0.11.0
 
 **v0.11.0** ([release](https://github.com/Flurit/applygate/releases/tag/v0.11.0), run 50724430887, commit `de3c7c8`; database coverage as a preview, package scripts followed, `init --template` and `--for app`, built with Go 1.27.5) was verified on Linux x86-64 with cosign v3.1.4 on 2026-12-21:

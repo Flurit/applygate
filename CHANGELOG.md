@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Behaviour change: `trivy --cache-dir` asks.** It was a listed option, so a trivy scan with it was a plain command. Trivy downloads its checks and databases into the directory the option names, a write the analysis does not judge.
+
 ## v0.11.1 (2026-12-22)
 
 Two security fixes for containers: Terraform run through a shell or a changed entrypoint was not seen, and neither was a write to applygate's own files through a mount. Upgrade if your agents can use Docker, Podman or nerdctl.

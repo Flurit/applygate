@@ -1,6 +1,6 @@
 {
   "name": "applygate",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "The applygate skill for Codex: what to do when applygate blocks or asks about a command, and how to help a person set applygate up in a repository. The skill only; the Codex hook is installed with applygate init.",
   "author": { "name": "Flurit", "url": "https://flurit.ai/" },
   "homepage": "https://github.com/Flurit/applygate",
