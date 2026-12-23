@@ -289,6 +289,7 @@ func scratchDir(t *testing.T) string {
 			if err = os.RemoveAll(dir); err == nil {
 				return
 			}
+			unlock(dir)
 			if i == 0 {
 				t.Logf("removing %s: %v; left behind: %v", dir, err, leftBehind(dir))
 			}
@@ -297,6 +298,38 @@ func scratchDir(t *testing.T) string {
 		t.Errorf("removing %s: %v; left behind: %v", dir, err, leftBehind(dir))
 	})
 	return dir
+}
+
+// unlock makes every directory under dir the test's to list and empty. podman,
+// stopped at the time limit, leaves overlay work directories with no
+// permissions, which RemoveAll cannot open.
+func unlock(dir string) {
+	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && d.IsDir() {
+			_ = os.Chmod(p, 0o700)
+		}
+		return nil
+	})
+}
+
+func TestScratchDirRemovesLockedDirectories(t *testing.T) {
+	var dir string
+	t.Run("run", func(t *testing.T) {
+		dir = scratchDir(t)
+		locked := filepath.Join(dir, "overlay", "work")
+		if err := os.MkdirAll(filepath.Join(locked, "work"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(filepath.Join(locked, "work"), 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(locked, 0); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("%s is still there: %v", dir, err)
+	}
 }
 
 // leftBehind lists what is under dir, relative to it.

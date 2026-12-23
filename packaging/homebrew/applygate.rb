@@ -15,23 +15,23 @@ class Applygate < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/Flurit/applygate/releases/download/v0.11.0/applygate_0.11.0_darwin_arm64.tar.gz"
-      sha256 "f12cff3bd4d3da5aa1d9648d37dc10aa94e03a62ea1cbf727a87d174fede1cd0"
+      url "https://github.com/Flurit/applygate/releases/download/v0.11.1/applygate_0.11.1_darwin_arm64.tar.gz"
+      sha256 "d205fad46447a8b5c908090907e20466ed454b377377ce3789686338c57baed4"
     end
     on_intel do
-      url "https://github.com/Flurit/applygate/releases/download/v0.11.0/applygate_0.11.0_darwin_amd64.tar.gz"
-      sha256 "c67e57857abde033e6b733bff07dec23a3c6a39f10ae7bfbd65956d672e1e4e0"
+      url "https://github.com/Flurit/applygate/releases/download/v0.11.1/applygate_0.11.1_darwin_amd64.tar.gz"
+      sha256 "3f9a35df05998ffeb6b2fe2a93ece848294e27cabfafec72fed96074dddfddfa"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/Flurit/applygate/releases/download/v0.11.0/applygate_0.11.0_linux_arm64.tar.gz"
-      sha256 "b82fdda25db834a75b2963c0f8488a03227a320987bbb95222627994198fb59e"
+      url "https://github.com/Flurit/applygate/releases/download/v0.11.1/applygate_0.11.1_linux_arm64.tar.gz"
+      sha256 "2458ed17ce3401673e797be215080b42761f2d855cda2576ceac1874c9b95acb"
     end
     on_intel do
-      url "https://github.com/Flurit/applygate/releases/download/v0.11.0/applygate_0.11.0_linux_amd64.tar.gz"
-      sha256 "ed69cd9ca0f10359c83590d8f8790331e1a6e1075418517b225011458ba50165"
+      url "https://github.com/Flurit/applygate/releases/download/v0.11.1/applygate_0.11.1_linux_amd64.tar.gz"
+      sha256 "951751bc8392649e2c63a2112bf760436efc51239c3ed92745d9d9ee546ae25a"
     end
   end
 
