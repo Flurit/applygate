@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>applygate: Terraform and database guardrails for AI coding agents</title>
-<meta name="description" content="Stop Claude Code, Codex and other AI coding agents from running terraform destroy or DROP TABLE in production. A local, open-source allow/ask/block hook.">
+<meta name="description" content="Let Claude Code, Codex and other AI coding agents work on infrastructure, and block terraform destroy or DROP TABLE in production. A local, open-source hook.">
 <link rel="canonical" href="https://flurit.github.io/applygate/">
 <link rel="sitemap" type="application/xml" href="sitemap.xml">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="applygate">
 <meta property="og:url" content="https://flurit.github.io/applygate/">
-<meta property="og:title" content="applygate: stop coding agents from changing production infrastructure and databases">
+<meta property="og:title" content="applygate: let coding agents work on infrastructure, keep destructive production changes with a person">
 <meta property="og:description" content="Deterministic allow / ask / block hook for AI coding agents: Terraform, OpenTofu and cloud CLIs, plus database clients, ORM and migration tools as a preview. For Claude Code, Codex and Gemini CLI, with preview hooks for Cursor, Copilot CLI and more. Local. No model in the decision path by default.">
-<meta property="og:image" content="https://repository-images.githubusercontent.com/1436547137/7f105a78-579c-41af-b101-c79ed8682c5b">
-<meta property="og:image:alt" content="applygate: stop coding agents from running terraform destroy in production. A base64-hidden destroy is blocked in prod.">
+<meta property="og:image" content="https://flurit.github.io/applygate/social-preview.png">
+<meta property="og:image:alt" content="applygate: let coding agents work on your infrastructure and keep destructive production changes with a person. The same terraform destroy is allowed in a disposable environment, asked about in staging and blocked in production.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://repository-images.githubusercontent.com/1436547137/7f105a78-579c-41af-b101-c79ed8682c5b">
+<meta name="twitter:image" content="https://flurit.github.io/applygate/social-preview.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -93,10 +93,10 @@
   nav.links a:hover { color: var(--fg); text-decoration: none; }
   @media (max-width: 560px) { nav.links .opt { display: none; } }
 
-  .hero { padding: 64px 0 40px; }
+  .hero { padding-top: 64px; padding-bottom: 40px; }
   .eyebrow { font-size: 14px; color: var(--muted); letter-spacing: .02em; margin: 0 0 16px; }
   .eyebrow b { color: var(--fg); font-weight: 600; }
-  h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 20px; max-width: 21ch; }
+  h1 { font-size: clamp(34px, 6vw, 52px); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 20px; max-width: 28ch; text-wrap: balance; }
   h1 code { color: var(--accent); font-size: .92em; letter-spacing: -0.03em; white-space: nowrap; }
   .lede { font-size: clamp(18px, 2.2vw, 21px); color: var(--muted); max-width: 46em; margin: 0 0 32px; }
   .lede strong { color: var(--fg); font-weight: 600; }
@@ -199,8 +199,8 @@
 <main>
   <div class="wrap hero">
     <p class="eyebrow"><b>Open source</b> · Apache-2.0 · Claude Code, Codex, CI · Terraform, OpenTofu, cloud CLIs · databases (preview)</p>
-    <h1>Stop coding agents from running <code>terraform destroy</code> in production.</h1>
-    <p class="lede">applygate is a <strong>deterministic, local check</strong> that runs before an agent's tool call. It answers <strong>allow</strong>, <strong>ask</strong> or <strong>block</strong>, with a reason and a next step the agent can act on. It reads commands the way the shell does, reads plans the way Terraform does, and judges a database command by the database it reaches. In a protected environment it allows only commands it fully understands and asks about everything else, and <code>applygate doctor --boundary</code> checks what has to hold when it is wrong.</p>
+    <h1>Let coding agents work on your infrastructure. Keep destructive production changes with a person.</h1>
+    <p class="lede">applygate checks each command <strong>before a coding agent runs it</strong> and judges it by where it lands. Once your environments are mapped, the same <code>terraform destroy</code> goes through in a disposable one, asks in staging and is <strong>blocked in production</strong>, with a reason and a next step the agent can act on. Fixed rules decide, on your machine. It is not a sandbox: <code>applygate doctor --boundary</code> checks what has to hold when it is wrong.</p>
     <div class="cta">
       <div class="install" role="group" aria-label="Install command">
         <span class="prompt">$</span><code id="install-cmd">brew install Flurit/tap/applygate</code>

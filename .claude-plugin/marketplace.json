@@ -1,12 +1,12 @@
 {
   "name": "applygate",
   "owner": { "name": "Flurit" },
-  "description": "applygate: stops coding agents from changing production infrastructure and databases without a person",
+  "description": "applygate: let coding agents work on infrastructure and databases, and keep destructive production changes with a person",
   "plugins": [
     {
       "name": "applygate",
       "source": "./plugin/claude-code",
-      "description": "PreToolUse hook: allow / ask / block for Terraform, OpenTofu, cloud CLI, Kubernetes and database actions, judged by where each command lands"
+      "description": "Checks each Terraform, OpenTofu, cloud CLI, Kubernetes and database command before it runs and answers allow, ask or block by where it lands: disposable, staging or production"
     }
   ]
 }

@@ -8,16 +8,20 @@
   <rect x="0" y="0" width="1280" height="6" fill="#ff7b72"/>
 
   <text x="80" y="150" class="mono" font-size="76" font-weight="700" fill="#e6edf3">applygate</text>
-  <text x="80" y="222" class="sans" font-size="38" font-weight="600" fill="#e6edf3">Stop coding agents from running</text>
-  <text x="80" y="272" class="sans" font-size="38" font-weight="600" fill="#e6edf3"><tspan class="mono" fill="#ff7b72">terraform destroy</tspan> in production.</text>
-  <text x="80" y="330" class="sans" font-size="24" fill="#8b949e">Deterministic allow / ask / block hook for Claude Code and Codex</text>
-  <text x="80" y="364" class="sans" font-size="24" fill="#8b949e">on Terraform and OpenTofu. Local. No model in the decision path.</text>
+  <text x="80" y="222" class="sans" font-size="38" font-weight="600" fill="#e6edf3">Let coding agents work on your infrastructure.</text>
+  <text x="80" y="272" class="sans" font-size="38" font-weight="600" fill="#e6edf3">Keep <tspan fill="#ff7b72">destructive production changes</tspan> with a person.</text>
+  <text x="80" y="326" class="sans" font-size="24" fill="#8b949e">Checks each command before Claude Code, Codex and other agents run it.</text>
+  <text x="80" y="360" class="sans" font-size="24" fill="#8b949e">Terraform, OpenTofu, cloud CLIs, Kubernetes, databases (preview).</text>
 
-  <g transform="translate(80 412)">
-    <rect width="1120" height="128" rx="12" fill="#161b22" stroke="#30363d"/>
-    <text x="28" y="48" class="mono" font-size="22"><tspan fill="#39c5cf">$</tspan><tspan fill="#e6edf3"> echo dGVycmFmb3Jt… | base64 -d | sh</tspan></text>
-    <text x="28" y="92" class="mono" font-size="22"><tspan fill="#ff7b72" font-weight="700">BLOCK</tspan><tspan fill="#c9d1d9">  destroy in prod (tier protected), reached via base64</tspan></text>
+  <g transform="translate(80 396)">
+    <rect width="1120" height="152" rx="12" fill="#161b22" stroke="#30363d"/>
+    <text x="28" y="50" class="mono" font-size="24"><tspan fill="#39c5cf">$</tspan><tspan fill="#e6edf3"> terraform destroy</tspan></text>
+    <g class="mono" font-size="24">
+      <text x="28" y="108"><tspan fill="#3fb950" font-weight="700">ALLOW</tspan><tspan fill="#c9d1d9"> disposable</tspan></text>
+      <text x="410" y="108"><tspan fill="#d29922" font-weight="700">ASK</tspan><tspan fill="#c9d1d9"> staging</tspan></text>
+      <text x="730" y="108"><tspan fill="#ff7b72" font-weight="700">BLOCK</tspan><tspan fill="#c9d1d9"> production</tspan></text>
+    </g>
   </g>
 
-  <text x="80" y="596" class="sans" font-size="22" fill="#8b949e"><tspan fill="#3fb950" font-weight="700">17 / 17</tspan> dangerous scenarios caught  ·  Apache-2.0  ·  github.com/Flurit/applygate</text>
+  <text x="80" y="600" class="sans" font-size="22" fill="#8b949e">Fixed rules, on your machine  ·  Apache-2.0  ·  github.com/Flurit/applygate</text>
 </svg>
