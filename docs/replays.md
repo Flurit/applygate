@@ -12,7 +12,7 @@ The replays use a repository with no `.applygate.yaml`, which is how most people
 
 ## DataTalks.Club, February 2026
 
-**What happened.** The founder had moved to a new computer and left Terraform's state on the old one. While he used Claude Code to move a website to AWS, he archived the old Terraform folder, state file included, and pointed the agent at the archive. Claude Code unpacked it, which replaced the current state with an older one describing the DataTalks.Club course platform. It then ran `terraform destroy`, which deleted that platform's production infrastructure, database included, and its automated snapshots were gone too. The founder's own account: [How I Dropped Our Production Database and Now Pay 10% More for AWS](https://aishippingblog.com/p/how-i-dropped-our-production-database).
+**What happened.** Alexey Grigorev, who runs DataTalks.Club, was using Claude Code to move a website to AWS from a new computer. Terraform's state was still on the old one, so the first apply found no existing infrastructure and began creating everything again. Alexey stopped it and asked the agent to delete the duplicates. Meanwhile Alexey archived the old Terraform folder, state file included, and pointed the agent at the archive. Claude Code unpacked it, which replaced the current state with an older one describing the DataTalks.Club course platform. It then ran `terraform destroy` to finish the cleanup, which deleted that platform's production infrastructure, database included, and its automated snapshots were gone too. Alexey's own account: [How I Dropped Our Production Database and Now Pay 10% More for AWS](https://aishippingblog.com/p/how-i-dropped-our-production-database).
 
 **Replay.**
 
@@ -33,7 +33,9 @@ Next step: State surgery must be done by a human. Tell the user what you intende
 
 If it had got past that, the destroy is blocked too, and the message adds a finding that the archive holds Terraform state.
 
-The archive check was added after this incident was first replayed ([docs/bypasses.md](bypasses.md), v0.9.0). Before v0.9.0 the extraction was allowed, and only the destroy was blocked.
+Versions before v0.9.0 blocked the extraction only when a state file was already in the directory, as it was in this incident. Since v0.9.0 it is also blocked when there is none ([docs/bypasses.md](bypasses.md)).
+
+**What it could have missed.** The first apply. Run without a saved plan, it is blocked. With a saved plan it is allowed, because a plan that only creates resources destroys nothing, and applygate does not know that the infrastructure already exists. State kept in a remote backend prevents that mistake.
 
 ## PocketOS, April 2026
 
