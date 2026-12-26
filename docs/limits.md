@@ -763,7 +763,7 @@ Untested areas are listed with their topic: hosts and Claude Code modes under [A
 ## Not built
 
 - **Backup isolation checks, receipts and Pulumi rules.**
-- **Plan-gate rules for GCP, Azure and Kubernetes resources.** Their CLI commands are classified; plans are judged with AWS rules only.
+- **Plan-gate rules for Azure and Kubernetes resources, and the rest of the Google Cloud ones** (exposure, routine replaces). Their CLI commands are classified; what the plan rules cover is under [Plan gate](#plan-gate).
 - **A credential broker.** The credential boundary is described in [credentials.md](credentials.md).
 - **An integrity record at hook start:** a hash of the hook entries and user config, recorded at install and checked on every call. An agent that can write the files can rewrite the record too, and a hash of a whole settings file would block on every legitimate settings change. A managed install is the answer instead.
 - **An operating-system presence check for approvals.**
