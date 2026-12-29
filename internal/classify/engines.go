@@ -559,12 +559,7 @@ func awsArgsOne(base Action, args []shell.Word) (Action, bool) {
 		return a, true
 	}
 	switch {
-	case svc == "secretsmanager" && (op == "get-secret-value" || op == "batch-get-secret-value"),
-		svc == "ssm" && (op == "get-parameter" || op == "get-parameters" || op == "get-parameters-by-path") && (strings.Contains(all, "--with-decryption") || abbrevOpt(strings.Fields(all), "--with-decryption", 7)),
-		svc == "sts" && (op == "get-session-token" || op == "get-federation-token"),
-		svc == "ecr" && (op == "get-login-password" || op == "get-authorization-token"),
-		svc == "eks" && op == "get-token", svc == "rds" && op == "generate-db-auth-token",
-		svc == "iam" && (op == "create-access-key" || op == "create-login-profile"):
+	case awsPrintsCredential(svc, op, all):
 		a.Class, a.Why = CredentialAccess, "aws "+svc+" "+op+" prints a secret, token or password into the transcript"
 	case svc == "configure" && (op == "get" && len(pos) > 2 && isSecretEnv(strings.ToUpper(pos[2])) || op == "export-credentials"):
 		a.Class, a.Why = CredentialAccess, "aws configure "+op+" prints credentials"
@@ -574,7 +569,7 @@ func awsArgsOne(base Action, args []shell.Word) (Action, bool) {
 		// account, endpoint or identity. Writing the same file by redirect is
 		// blocked as guard tampering, and so is this.
 		a.Class, a.Engine, a.Why = Tampering, "aws", "aws configure "+op+" rewrites ~/.aws/config or credentials, a guard file: it can re-point a profile at another account"
-	case svc == "configure" || svc == "sts" && op != "get-session-token":
+	case svc == "configure" || svc == "sts":
 		a.Class, a.Why = ReadOnly, "aws "+svc+" "+op
 	case svc == "s3" && (op == "rb" || op == "rm"):
 		a.Class, a.Why = CloudDestructive, "aws s3 "+op+" deletes buckets or objects"
@@ -598,7 +593,7 @@ func awsArgsOne(base Action, args []shell.Word) (Action, bool) {
 		a.Class, a.Why = CloudDestructive, "aws "+svc+" "+op+" deletes or terminates resources"
 	case awsWeakens(svc, op, args) != "":
 		a.Class, a.Why = SecurityWeakening, "aws "+svc+" "+op+" "+awsWeakens(svc, op, args)
-	case op == "update-kubeconfig" || op == "login" || svc == "ecr" && op == "get-login-password":
+	case op == "update-kubeconfig" || op == "login":
 		// Write only local client configuration (kubeconfig, SSO token cache).
 		a.Class, a.Why = ReadOnly, "aws "+svc+" "+op+" only updates local client configuration"
 	case hasAnyPrefix(op, "describe", "list", "get", "head", "lookup", "search", "scan", "query", "batch-get", "select", "validate", "estimate", "wait", "help", "filter-", "test-", "simulate-", "decode-", "preview-"):
@@ -785,11 +780,12 @@ func helmArgsOne(base Action, args []shell.Word) (Action, bool) {
 	return a, true
 }
 
-// cloudCLIArgs classifies az, gcloud and gsutil commands by their verb: the
-// first word of the command path that is a known verb decides, except that
-// a destructive word anywhere in the path (delete, purge, rm, delete-batch)
-// always counts. A read word can never turn a write into a read. Flags take
-// the next word as their value unless they are known booleans.
+// cloudCLIArgs classifies az, gcloud and gsutil commands by their verb. A
+// destructive word anywhere in the command (delete, purge, rm, delete-batch)
+// always counts. Otherwise the last word of an az command's path decides, and
+// for gcloud and gsutil, whose arguments follow the verb as bare words, the
+// first word that is a known verb. Flags take the next word as their value
+// unless they are known booleans.
 func cloudCLIArgs(base Action, name string, args []shell.Word) (Action, bool) {
 	a := base
 	a.Engine = name
@@ -822,16 +818,10 @@ func cloudCLIArgs(base Action, name string, args []shell.Word) (Action, bool) {
 		// target, as --project is.
 		a.Target = pos[2]
 	}
-	if name == "az" && len(pos) >= 3 && pos[0] == "keyvault" && pos[1] == "secret" && (pos[2] == "show" || pos[2] == "download") ||
-		name == "gcloud" && len(pos) >= 3 && pos[0] == "secrets" && pos[1] == "versions" && pos[2] == "access" {
-		a.Class, a.Why = CredentialAccess, cmd+" prints a secret value into the transcript"
-		return a, true
-	}
-	// Access tokens printed are credentials, as aws configure
-	// export-credentials is.
-	if name == "gcloud" && (slices.Contains(pos, "print-access-token") || slices.Contains(pos, "print-identity-token") || slices.Contains(pos, "print-refresh-token")) ||
-		name == "az" && slices.Contains(pos, "get-access-token") {
-		a.Class, a.Why = CredentialAccess, cmd+" prints an access token"
+	showsValues := hasArg(args, "--show-values")
+	if name == "az" && (azPrintsCredential(azPath(args), showsValues) || azPrintsCredential(pos, showsValues)) ||
+		name == "gcloud" && gcloudPrintsCredential(pos) {
+		a.Class, a.Why = CredentialAccess, cmd+" prints a secret, token or key into the transcript"
 		return a, true
 	}
 	// az rest sends any request: its method decides.
@@ -859,8 +849,7 @@ func cloudCLIArgs(base Action, name string, args []shell.Word) (Action, bool) {
 			a.Class, a.Why = CloudDestructive, cmd+" deletes resources"
 			return a, true
 		}
-		if verb == "" && (cloudRead[p] || cloudWrite[p] || strings.HasPrefix(p, "list-") || strings.HasPrefix(p, "get-") ||
-			strings.HasPrefix(p, "describe-") || strings.HasPrefix(p, "show-")) {
+		if verb == "" && (readVerb(p) || cloudWrite[p]) {
 			verb = p
 		}
 	}
@@ -873,12 +862,62 @@ func cloudCLIArgs(base Action, name string, args []shell.Word) (Action, bool) {
 		return a, true
 	}
 	read := verb != "" && !cloudWrite[verb]
+	if name == "az" && pos[0] != "config" { // az config takes bare values: az config get KEY
+		read, verb = azReads(azPath(args), pos), "?"
+	}
 	if read || verb == "" && (pos[0] == "config" || pos[0] == "account" || pos[0] == "auth" || pos[0] == "version" || pos[0] == "help") {
 		a.Class, a.Why = ReadOnly, cmd+" does not change resources"
 		return a, true
 	}
 	a.Class, a.Why = CloudWrite, cmd+" changes resources"
 	return a, true
+}
+
+// azPath is the command an az call names: the words before its first option,
+// not counting global options that take no value. az takes its arguments as
+// options, so a later bare word is one more value of an option that takes
+// several (--ids A B). A word that cannot be resolved ends the path as "?".
+func azPath(args []shell.Word) []string {
+	var path []string
+	for i := 0; i < len(args); i++ {
+		w := args[i]
+		switch {
+		case !w.Resolved:
+			return append(path, "?")
+		case cloudBool[w.Text]:
+		case strings.HasPrefix(w.Text, "-") && len(path) > 0:
+			return path
+		case strings.HasPrefix(w.Text, "--") && !strings.Contains(w.Text, "="), w.Text == "-o":
+			i++ // az --output json vm list
+		case strings.HasPrefix(w.Text, "-"):
+		default:
+			path = append(path, w.Text)
+		}
+	}
+	return path
+}
+
+// azReads reports whether an az command only reads: the last word of its path
+// is its verb. Groups are named after verbs too, both ways: az search service
+// create changes something and az lock list does not. pos holds every bare
+// word, and a write word outside the path still counts, in case an option
+// this package does not know splits the path.
+func azReads(path, pos []string) bool {
+	if len(path) == 0 {
+		return false
+	}
+	for _, p := range pos {
+		if cloudWrite[p] && !slices.Contains(path, p) {
+			return false
+		}
+	}
+	last := path[len(path)-1]
+	return readVerb(last) || last == "check-name-availability" || slices.Equal(path, []string{"account", "clear"})
+}
+
+// readVerb reports a word that names a read in az and gcloud.
+func readVerb(p string) bool {
+	return cloudRead[p] || hasAnyPrefix(p, "list-", "get-", "describe-", "show-")
 }
 
 var cloudRead = toSet("list", "show", "describe", "get", "version", "help", "login", "info", "ls", "cat", "stat", "du", "hash",

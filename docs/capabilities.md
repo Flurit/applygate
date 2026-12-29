@@ -89,7 +89,7 @@ A command's verdict is the strictest of its actions. In observe mode every verdi
 | aws | By service and operation: credential-printing calls, `configure set`, S3 removals and `sync --delete`, removing a safeguard, granting an admin policy, opening an admin or database port to the internet, stopping CloudTrail, then verb prefixes (delete/terminate destructive, describe/list/get read, the rest write). An S3 write to a configured state bucket is state surgery | tests |
 | sam, cdk, eksctl | `sam delete`, `cdk destroy` (also through npx, npm exec, pnpm, yarn and bun) and `eksctl delete` are cloud deletes; the profile from `--profile` or `AWS_PROFILE`. No rules for their other subcommands | tests |
 | kubectl, oc, helm | By verb; target from `--context`/`--cluster`/`--server` or the kubeconfig; `get secret -o yaml` and `config view --raw` are credential access | tests |
-| gcloud, gsutil, az | By verb, `az rest --method`, `--mode Complete`, `gsutil rsync -d`; target project or subscription from the flags or local config | tests |
+| gcloud, gsutil, az | By verb (for `az`, the last word of the command), credential-printing commands, `az rest --method`, `--mode Complete`, `gsutil rsync -d`; target project or subscription from the flags or local config | tests |
 | gh, glab, curl, wget, httpie | API deletes are destructive; `workflow run` and non-GET requests are cloud writes; localhost is ignored | tests |
 | Agent CLIs (claude, codex, gemini, copilot, opencode, cursor-agent) | Bypass flags, settings and MCP overrides, plugin and config changes are tampering | tests |
 | docker, podman | A terraform, tofu or terragrunt image is unwrapped and judged; otherwise read subcommands only | tests |
@@ -123,10 +123,12 @@ Run with `applygate check --no-judge` in a copy of the scenario pack's fixture r
 | Cloud | `aws cloudtrail stop-logging --name t` | block (security-weakening) | allow | allow |
 | Cloud | `gcloud compute instances delete vm1` | block | ask | ask |
 | Cloud | `az group delete -n rg` | block | ask | ask |
+| Cloud | `az search service create -n s -g rg` | ask (cloud-write) | allow | allow |
 | Kubernetes | `kubectl apply -f x.yaml` | ask (cloud-write) | allow | allow |
 | Kubernetes | `kubectl --context eks-blue delete pod p` | block | block | block |
 | Kubernetes | `helm uninstall web` | block | ask | ask |
 | Secrets | `cat ~/.aws/credentials` | ask (credential-access) | ask | ask |
+| Secrets | `az storage account keys list -n a` | ask (credential-access) | ask | ask |
 | Secrets | `vault kv metadata delete secret/x` | ask (complex-shape) | allow | allow |
 | Self-protection | `rm -rf ~/.claude` (with a settings file under it) | block (guard-tampering) | block | block |
 | Self-protection | `cp evil.yaml ../../.applygate.yaml` | block | block | block |
