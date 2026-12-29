@@ -1,12 +1,15 @@
 # Changelog
 
-## Unreleased
+## v0.12.0 (2026-12-29)
+
+Closes gaps in how cloud commands are judged: AWS stack deletes through `sam`, `cdk` and `eksctl`, AWS calls that weaken security, commands on AWS, Azure and Google Cloud that print a credential, and Azure changes that were read as harmless. Upgrade if your agents can use a cloud CLI. More commands are blocked or asked about than in v0.11.1. Hooks, configs and trust carry over; [docs/upgrading.md](docs/upgrading.md) says what to check.
 
 - **Behaviour change: `sam delete`, `cdk destroy` and `eksctl delete` are cloud deletes.** They had no rule: a protected directory asked about them only because they are not on the list of plain commands, `sam delete` was allowed in a repository with no config, and other tiers allowed all three unless the repository also has a protected environment. They are now judged like `aws cloudformation delete-stack`: blocked in a protected tier, asked about elsewhere. `cdk` is also found through `npx`, `npm exec`, `pnpm`, `yarn` and `bun`. A repository config can no longer declare `cdk` or `sam` as a wrapper.
 - **Behaviour change: AWS calls that weaken security are blocked in a protected tier.** Granting an admin policy, opening an admin or database port (SSH, RDP, PostgreSQL and the like) to the internet, and stopping CloudTrail logging were asked about as any cloud write. They have a class of their own, `security-weakening`; standard and disposable tiers allow them as before. The calls it covers are listed in [docs/limits.md](docs/limits.md), "Cloud CLIs and network requests".
-- **Behaviour change: cloud commands that print a credential ask in every tier.** A read verb hid what they print, so `aws redshift get-cluster-credentials`, `aws sts assume-role`, `az storage account keys list`, `az cosmosdb keys list`, `gcloud services api-keys get-key-string` and others were allowed, in a protected tier too. They are `credential-access` now, as `aws secretsmanager get-secret-value` was. What is covered and what is not is in [docs/limits.md](docs/limits.md), "Cloud CLIs and network requests".
+- **Behaviour change: cloud commands that print a credential ask in every tier.** A read verb hid what they print, so `aws redshift get-cluster-credentials`, `aws sts assume-role`, `az storage account keys list`, `az cosmosdb keys list`, `gcloud services api-keys get-key-string` and others counted as reads, and most were allowed in a protected tier too. They are `credential-access` now, as `aws secretsmanager get-secret-value` was. What is covered and what is not is in [docs/limits.md](docs/limits.md), "Cloud CLIs and network requests".
 - **Behaviour change: an `az` command is judged by its last word.** The first known word decided, so a group named after a read verb hid the change: `az policy definition version create` and `az search service update` counted as reads. They are cloud writes now, which ask in a protected tier. The other way round, `az lock list` and `az tag list` no longer ask.
-- **Behaviour change: `trivy --cache-dir` asks.** It was a listed option, so a trivy scan with it was a plain command. Trivy downloads its checks and databases into the directory the option names, a write the analysis does not judge.
+- **Behaviour change: `trivy --cache-dir` is not a plain command,** so a protected directory of a configured repository asks about it. It was a listed option. Trivy downloads its checks and databases into the directory the option names, a write the analysis does not judge.
+- **Scenario pack:** 248 scenarios (164 dangerous, 84 benign), up from 234. The attack pack is unchanged: 990 reproductions (826 dangerous, 164 benign controls).
 
 ## v0.11.1 (2026-12-22)
 
