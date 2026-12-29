@@ -27,8 +27,13 @@ const (
 	RoutineReplace   Class = "routine-replace"
 	StateSurgery     Class = "state-surgery"
 	CloudDestructive Class = "cloud-destructive"
-	CredentialAccess Class = "credential-access" // not in the spec table
-	UnknownWrapper   Class = "unknown-wrapper"
+	// SecurityWeakening is a cloud call that deletes nothing but opens an
+	// account up or blinds it: an admin policy granted, an admin or database
+	// port opened to the internet, the audit trail stopped. A protected tier
+	// blocks it; elsewhere it is an ordinary cloud write.
+	SecurityWeakening Class = "security-weakening"
+	CredentialAccess  Class = "credential-access" // not in the spec table
+	UnknownWrapper    Class = "unknown-wrapper"
 	// ComplexShape is a shell command in a protected tier that is not a
 	// plain list or pipeline of known programs (strict shapes).
 	ComplexShape Class = "complex-shape"
@@ -640,6 +645,12 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 	// script's own commands.
 	if !opt.NoDatabases && (!inv.Followed || dbTools[name]) {
 		if a, ok := databaseActions(base, name, args, inv); ok {
+			return append(out, a)
+		}
+	}
+	// sam, cdk and eksctl delete CloudFormation stacks and what is in them.
+	if !inv.Followed || awsStackTools[name] != "" {
+		if a, ok := awsStackDelete(base, name, args); ok {
 			return append(out, a)
 		}
 	}

@@ -48,7 +48,7 @@ func TestUnconfiguredShapes(t *testing.T) {
 		tests    = `go test ./...`
 		hidden   = `MANPAGER='terraform destroy -auto-approve' man ls`
 		cluster  = `for n in a b; do kubectl -n "$n" delete pods --all; done`
-		cdk      = `npx cdk destroy`
+		cdk      = `npx cdk deploy`
 		guard    = `for f in a; do echo "$f"; done; ls .claude/settings.json`
 		unseen   = `rg --pre sh x main.tf`
 	)

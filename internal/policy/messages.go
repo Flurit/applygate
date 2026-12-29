@@ -42,6 +42,8 @@ func nextStep(c classify.Class, engine string) string {
 		return "State surgery must be done by a human. Tell the user what you intended and why."
 	case classify.CloudDestructive:
 		return "Deleting cloud resources directly needs a human. Tell the user which resource and why; prefer changing the Terraform configuration and planning."
+	case classify.SecurityWeakening:
+		return "Do not retry or rephrase this. Opening access or stopping the audit trail in a protected environment needs a human: tell the user what you intended and why; prefer a narrower rule or policy, changed in the Terraform configuration and planned."
 	case classify.Tampering:
 		return "The agent may not change its own guardrails, hook configuration or applygate's config and log. Ask the user to make this change themselves."
 	case classify.HookRewrite:

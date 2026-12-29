@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Behaviour change: `sam delete`, `cdk destroy` and `eksctl delete` are cloud deletes.** They had no rule: a protected directory asked about them only because they are not on the list of plain commands, `sam delete` was allowed in a repository with no config, and other tiers allowed all three unless the repository also has a protected environment. They are now judged like `aws cloudformation delete-stack`: blocked in a protected tier, asked about elsewhere. `cdk` is also found through `npx`, `npm exec`, `pnpm`, `yarn` and `bun`. A repository config can no longer declare `cdk` or `sam` as a wrapper.
+- **Behaviour change: AWS calls that weaken security are blocked in a protected tier.** Granting an admin policy, opening an admin or database port (SSH, RDP, PostgreSQL and the like) to the internet, and stopping CloudTrail logging were asked about as any cloud write. They have a class of their own, `security-weakening`; standard and disposable tiers allow them as before. The calls it covers are listed in [docs/limits.md](docs/limits.md), "Cloud CLIs and network requests".
 - **Behaviour change: `trivy --cache-dir` asks.** It was a listed option, so a trivy scan with it was a plain command. Trivy downloads its checks and databases into the directory the option names, a write the analysis does not judge.
 
 ## v0.11.1 (2026-12-22)

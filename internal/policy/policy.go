@@ -65,11 +65,14 @@ var Table = map[classify.Class]map[config.Tier]Verdict{
 	classify.HookRewrite:      {config.Protected: Ask, config.Standard: Ask, config.Disposable: Ask},
 	classify.Dynamic:          {config.Protected: Ask, config.Standard: Ask, config.Disposable: Allow},
 	// Not in the spec table; chosen here and documented in docs/policy.md.
-	classify.UnknownWrapper:   {config.Protected: Ask, config.Standard: Allow, config.Disposable: Allow},
-	classify.ComplexShape:     {config.Protected: Ask, config.Standard: Allow, config.Disposable: Allow},
-	classify.Mutating:         {config.Protected: Ask, config.Standard: Allow, config.Disposable: Allow},
-	classify.CloudWrite:       {config.Protected: Ask, config.Standard: Allow, config.Disposable: Allow},
-	classify.CredentialAccess: {config.Protected: Ask, config.Standard: Ask, config.Disposable: Ask},
+	classify.UnknownWrapper: {config.Protected: Ask, config.Standard: Allow, config.Disposable: Allow},
+	classify.ComplexShape:   {config.Protected: Ask, config.Standard: Allow, config.Disposable: Allow},
+	classify.Mutating:       {config.Protected: Ask, config.Standard: Allow, config.Disposable: Allow},
+	// A cloud write that opens an account up or stops its audit trail: the
+	// verdict differs from CloudWrite in a protected tier only.
+	classify.SecurityWeakening: {config.Protected: Block, config.Standard: Allow, config.Disposable: Allow},
+	classify.CloudWrite:        {config.Protected: Ask, config.Standard: Allow, config.Disposable: Allow},
+	classify.CredentialAccess:  {config.Protected: Ask, config.Standard: Ask, config.Disposable: Ask},
 }
 
 // FindingVerdict maps a finding severity to a verdict for a tier: protected

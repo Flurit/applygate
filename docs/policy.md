@@ -431,6 +431,7 @@ The model judge (`judge`) is off by default and can be turned on in the user con
 | routine-replace (a saved plan whose only replaces are routine, step 6) | block | allow | allow |
 | state-surgery | block | ask | ask |
 | cloud-destructive | block | ask | ask |
+| security-weakening (an AWS call that grants an admin policy, opens an admin or database port to the internet, or stops CloudTrail; [limits.md](limits.md) lists the exact calls) | block | allow | allow |
 | guard-tampering | block | block | block |
 | hook-rewrite (git rewrites a repository or session work tree that holds hook files or the repository config) | ask | ask | ask |
 | dynamic | ask | ask | allow* |

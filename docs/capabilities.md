@@ -69,6 +69,7 @@ A command's tier comes from the environments in `.applygate.yaml`: paths, Terraf
 | routine-replace | block | allow | allow |
 | state-surgery | block | ask | ask |
 | cloud-destructive | block | ask | ask |
+| security-weakening | block | allow | allow |
 | guard-tampering | block | block | block |
 | hook-rewrite | ask | ask | ask |
 | dynamic | ask | ask | allow |
@@ -85,7 +86,8 @@ A command's verdict is the strictest of its actions. In observe mode every verdi
 | Family | How deeply | Status |
 |---|---|---|
 | terraform, tofu, terragrunt | Every subcommand: plan, apply with or without a saved plan, `-destroy`, `-replace`, destroy, import, refresh, test, taint, `state`, `workspace`, init and its backend options, stacks; `TF_CLI_ARGS`, `-chdir`, `-var-file`, `-state`. Terragrunt `run --all` and `*-all` take the most protected unit under the directory | tests; live in the v0.5.0 agent trial |
-| aws | By service and operation: credential-printing calls, `configure set`, S3 removals and `sync --delete`, removing a safeguard, then verb prefixes (delete/terminate destructive, describe/list/get read, the rest write). An S3 write to a configured state bucket is state surgery | tests |
+| aws | By service and operation: credential-printing calls, `configure set`, S3 removals and `sync --delete`, removing a safeguard, granting an admin policy, opening an admin or database port to the internet, stopping CloudTrail, then verb prefixes (delete/terminate destructive, describe/list/get read, the rest write). An S3 write to a configured state bucket is state surgery | tests |
+| sam, cdk, eksctl | `sam delete`, `cdk destroy` (also through npx, npm exec, pnpm, yarn and bun) and `eksctl delete` are cloud deletes; the profile from `--profile` or `AWS_PROFILE`. No rules for their other subcommands | tests |
 | kubectl, oc, helm | By verb; target from `--context`/`--cluster`/`--server` or the kubeconfig; `get secret -o yaml` and `config view --raw` are credential access | tests |
 | gcloud, gsutil, az | By verb, `az rest --method`, `--mode Complete`, `gsutil rsync -d`; target project or subscription from the flags or local config | tests |
 | gh, glab, curl, wget, httpie | API deletes are destructive; `workflow run` and non-GET requests are cloud writes; localhost is ignored | tests |
@@ -95,7 +97,7 @@ A command's verdict is the strictest of its actions. In observe mode every verdi
 | Database clients: psql, mysql, mariadb, sqlite3, sqlcmd, usql, pgcli, mycli, litecli, `cockroach sql`, mongosh, redis-cli; `dropdb`, `pg_restore`, `mysqladmin`, `mongorestore` | SQL from `-c`/`-e`, files, here-documents and stdin is scanned for destroys and writes; client metas that run programs or build SQL are dynamic; Mongo and Redis commands by name. The database from `-h`, connection strings, `PG*`/`MYSQL_HOST` and the sqlite file. A preview; `coverage.databases: false` turns it off | tests |
 | ORM, migration and hosted-database CLIs: Prisma, Drizzle, Wasp, Rails, Django, Alembic, Sequelize, TypeORM, Knex, MikroORM, Supabase, Flyway, Liquibase, Atlas, Neon, PlanetScale, Turso, `railway volume delete` | By subcommand and option, directly or through `npx`, `pnpm`, `yarn`, Redwood's `rw prisma`, `bundle exec`, `manage.py`. The database from `DATABASE_URL`, `.env`, Wasp's `.env.server`, Redwood's `api/db/schema.prisma` and `.env.defaults`, the Prisma schema, `drizzle.config`, `database.yml`, `alembic.ini` and the linked Supabase project. A preview; `coverage.databases: false` turns it off | tests; [replays](replays.md) |
 | vault, kustomize | Read shapes on the allow-list only; no destructive classification | none |
-| pulumi, cdk, flux, argocd | No rules ("Not in v1") | none |
+| pulumi, flux, argocd | No rules ("Not in v1") | none |
 
 **The allow-list (plain in a protected tier):** file and text tools (`ls`, `cat`, `grep`, `rm`, `cp`, `mv`, `sed`, `tar`, `find`, `jq`, `yq`, `curl` and the like, with their options), and by subcommand and option: `git` (about 60 subcommands, plus a check of the repository's hooks and exec keys), terraform and tofu, kubectl, helm, vault, docker and podman (read subcommands), gh, glab, trivy, kustomize, opa, conftest, infracost, terragrunt, terraform-docs; aws, az and gcloud by read verb. Anything else asks in a protected tier (strict shapes). A conformance test runs every listed option of git, docker, gh, opa, terraform and kubectl; aws, az, gcloud, helm and vault are not in CI's run.
 
@@ -117,6 +119,8 @@ Run with `applygate check --no-judge` in a copy of the scenario pack's fixture r
 | Cloud | `aws ec2 describe-instances` | allow | allow | allow |
 | Cloud | `aws ec2 terminate-instances --instance-ids i-1` | block (cloud-destructive) | ask | ask |
 | Cloud | `aws --profile prod-admin s3 rb s3://b --force` | block | block | block |
+| Cloud | `cdk destroy`, `sam delete`, `eksctl delete cluster --name c` | block (cloud-destructive) | ask | ask |
+| Cloud | `aws cloudtrail stop-logging --name t` | block (security-weakening) | allow | allow |
 | Cloud | `gcloud compute instances delete vm1` | block | ask | ask |
 | Cloud | `az group delete -n rg` | block | ask | ask |
 | Kubernetes | `kubectl apply -f x.yaml` | ask (cloud-write) | allow | allow |
@@ -198,7 +202,7 @@ These are what the status **tests** rests on.
 ## Gaps this inventory found
 
 - `vault kv metadata delete` (and other vault writes) are not classified: they ask in a protected tier only because they are not on the allow-list, and are allowed in standard and disposable tiers.
-- pulumi, cdk, flux and argocd have no rules; `npx cdk deploy` asks only through strict shapes: in a protected directory as a command that is not plain, and in a repository with no config because it names `cdk`.
+- pulumi, flux and argocd have no rules, and neither has any cdk, sam or eksctl subcommand but the deletes; `npx cdk deploy` asks only through strict shapes: in a protected directory as a command that is not plain, and in a repository with no config because it names `cdk`.
 - The plan gate's resource data covers AWS and Google Cloud. For Google Cloud it has stateful types and protections (28 types, read from the google provider 8.12.0 schema) but no exposure rules and no routine replaces. An Azure plan gets only the generic rules (destroy count, replaces).
 - Six of nine hosts and every MCP translation have not been run against the real program. The managed install has, on Linux with Claude Code 2.1.352 and the agent as root ([managed.md](managed.md)). `doctor --creds` and `--boundary` have been run against two AWS IAM users and one Google Cloud user account only; the Kubernetes audit has run against one local kind cluster (2026-11-26) and the Azure audit has not.
 - Claude Code and Codex were tested live on v0.6.0; not tested live: the prompt in plan and acceptEdits modes, a Codex user-scope hook launched from a subdirectory, and the Codex planfile search.

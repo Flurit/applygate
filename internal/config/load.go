@@ -543,7 +543,7 @@ func init() {
 	// writes, removes or deletes, and lower a block to an ask.
 	for _, n := range []string{"tee", "dd", "shred", "truncate", "ln", "sed", "gsed", "curl", "wget", "install", "gzip", "gunzip", "unlink",
 		"rmdir", "srm", "rsync", "ditto", "sponge", "patch", "cpio", "chmod", "chown", "chattr", "touch", "tar", "zip", "unzip", "oc",
-		"gsutil", "rclone", "pulumi", "cdktf", "eksctl", "gh", "glab", "vault", "opa", "trivy", "checkov", "tflint", "infracost",
+		"gsutil", "rclone", "pulumi", "cdktf", "cdk", "sam", "eksctl", "gh", "glab", "vault", "opa", "trivy", "checkov", "tflint", "infracost",
 		"conftest", "kustomize", "jq", "yq", "cat", "less", "more", "head", "tail", "grep", "rg", "base64", "xxd", "od", "strings",
 		"bat", "nl", "scp", "vi", "vim", "nvim", "nano", "emacs", "ed", "ex", "go", "cargo", "npm", "pnpm", "yarn", "npx", "bunx", "uv",
 		"pip", "pip3", "node", "bun", "deno", "tfsec", "terraform-docs", "actionlint", "shellcheck", "gofmt", "printf", "echo", "test",
