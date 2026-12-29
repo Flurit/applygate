@@ -94,7 +94,8 @@ Every command is judged by the environment it targets. You map directories, work
 | Destroy: `destroy`, `apply -destroy`, `-replace`, a plan that deletes or replaces | block | ask | allow |
 | A plan that only replaces resources that hold no data, such as a launch template or a task definition | block | allow | allow |
 | State changes: `state rm/mv/push`, `force-unlock`, `taint` | block | ask | ask |
-| Cloud deletes: `aws … delete-*`, `s3 rb`, `kubectl delete`, `helm uninstall` | block | ask | ask |
+| Cloud deletes: `aws … delete-*`, `s3 rb`, `kubectl delete`, `helm uninstall`, `cdk destroy`, `sam delete` | block | ask | ask |
+| AWS changes that weaken security: granting an admin policy, opening SSH or a database port to the internet, stopping CloudTrail | block | allow | allow |
 | Database destroys: `DROP TABLE`, `TRUNCATE`, `DELETE` with no `WHERE`, `prisma migrate reset`, `rails db:drop`, `FLUSHALL` | block | ask | allow |
 | Database changes: migrations, `prisma db push`, other writes | ask | allow | allow |
 | SQL applygate cannot read: an interactive prompt, `$(…)` in a query, `\gexec` | ask | ask | allow |
@@ -120,7 +121,7 @@ On 17 dangerous Terraform scenarios (our own set, so a demonstration, not a meas
 | A competent hand-written Rego/regex policy | 14 / 17 |
 | **applygate** (protected tier) | **17 / 17** |
 
-The hand-written policy also blocked harmless text like `git commit -m "never run terraform destroy"`. The scenarios are in [harness/](harness), and `applygate selftest` runs all 234 scenarios against your binary.
+The hand-written policy also blocked harmless text like `git commit -m "never run terraform destroy"`. The scenarios are in [harness/](harness), and `applygate selftest` runs all 242 scenarios against your binary.
 
 ## Supported agents
 

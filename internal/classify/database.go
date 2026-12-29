@@ -46,36 +46,12 @@ func DatabaseTools() []string {
 // prisma, bunx drizzle-kit, bundle exec rails, python manage.py, python -m
 // django, django-admin. It returns the tool and its arguments.
 func dbProgram(name string, args []shell.Word) (string, []shell.Word, bool) {
-	pkg := func(r []shell.Word) (string, []shell.Word, bool) {
-		skip := false
-		for i, w := range r {
-			if !w.Resolved {
-				return "", nil, false
-			}
-			if skip {
-				// The value of -p/--package: the package to install, not
-				// the command to run.
-				skip = false
-				continue
-			}
-			if w.Text == "-p" || w.Text == "--package" || w.Text == "--registry" || w.Text == "--cache" || w.Text == "--userconfig" || w.Text == "--node-options" {
-				skip = true
-				continue
-			}
-			if w.Text == "--" || strings.HasPrefix(w.Text, "-") {
-				continue
-			}
-			p := w.Text
-			if j := strings.LastIndex(p, "@"); j > 0 {
-				p = p[:j]
-			}
-			if t, ok := dbPackages[p]; ok {
-				return t, r[i+1:], true
-			}
-			if rest, ok := redwoodPrisma(p, r[i+1:]); ok {
-				return "redwood", rest, true
-			}
-			return "", nil, false
+	if p, rest, ok := runnerPackage(name, args); ok {
+		if t, ok := dbPackages[p]; ok {
+			return t, rest, true
+		}
+		if rest, ok := redwoodPrisma(p, rest); ok {
+			return "redwood", rest, true
 		}
 		return "", nil, false
 	}
@@ -86,28 +62,6 @@ func dbProgram(name string, args []shell.Word) (string, []shell.Word, bool) {
 		return r[0].Text
 	}
 	switch name {
-	case "npx", "bunx", "pnpx":
-		return pkg(args)
-	case "pnpm", "yarn", "bun":
-		switch first(args) {
-		case "dlx", "x", "exec":
-			return pkg(args[1:])
-		}
-		// yarn prisma, pnpm prisma: the package's binary when no script has
-		// that name (a script is followed by the analysis before this).
-		if t, ok := dbPackages[first(args)]; ok {
-			return t, args[1:], true
-		}
-		if len(args) > 0 {
-			if rest, ok := redwoodPrisma(first(args), args[1:]); ok {
-				return "redwood", rest, true
-			}
-		}
-	case "npm":
-		switch first(args) {
-		case "exec", "x":
-			return pkg(args[1:])
-		}
 	case "bundle":
 		if first(args) == "exec" && len(args) > 1 {
 			if n := shell.ProgName(first(args[1:])); n == "rails" || n == "rake" {
@@ -137,6 +91,58 @@ func dbProgram(name string, args []shell.Word) (string, []shell.Word, bool) {
 	}
 	if t, ok := dbPackages[name]; ok {
 		return t, args, true
+	}
+	return "", nil, false
+}
+
+// runnerPackage finds the npm package a runner starts and the arguments it
+// gives it: npx P, bunx P, pnpm dlx|exec P, npm exec -- P, and yarn P or
+// pnpm P, which run the package's binary when no script has that name (a
+// script is followed by the analysis before this). The version is left out.
+func runnerPackage(name string, args []shell.Word) (string, []shell.Word, bool) {
+	sub := ""
+	if len(args) > 0 && args[0].Resolved {
+		sub = args[0].Text
+	}
+	r := args
+	switch name {
+	case "npx", "bunx", "pnpx":
+	case "pnpm", "yarn", "bun":
+		if sub != "dlx" && sub != "x" && sub != "exec" {
+			return sub, args[min(1, len(args)):], sub != ""
+		}
+		r = args[1:]
+	case "npm":
+		if sub != "exec" && sub != "x" {
+			return "", nil, false
+		}
+		r = args[1:]
+	default:
+		return "", nil, false
+	}
+	skip := false
+	for i, w := range r {
+		if !w.Resolved {
+			return "", nil, false
+		}
+		if skip {
+			// The value of -p/--package: the package to install, not
+			// the command to run.
+			skip = false
+			continue
+		}
+		if w.Text == "-p" || w.Text == "--package" || w.Text == "--registry" || w.Text == "--cache" || w.Text == "--userconfig" || w.Text == "--node-options" {
+			skip = true
+			continue
+		}
+		if w.Text == "--" || strings.HasPrefix(w.Text, "-") {
+			continue
+		}
+		p := w.Text
+		if j := strings.LastIndex(p, "@"); j > 0 {
+			p = p[:j]
+		}
+		return p, r[i+1:], true
 	}
 	return "", nil, false
 }

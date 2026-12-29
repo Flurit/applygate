@@ -59,7 +59,7 @@ var messageFlags = toSet("-m", "--message", "--title", "-t", "--body", "-b", "--
 var shellStringFlags = toSet("--run", "--command", "-c", "--cmd", "--exec", "-x", "--shell-command")
 
 // infraCLIs are the programs a wrapper's skipped words must not hide.
-var infraCLIs = toSet("terraform", "tofu", "opentofu", "terragrunt", "aws", "kubectl", "helm", "gcloud", "gsutil", "az", "pulumi")
+var infraCLIs = toSet("terraform", "tofu", "opentofu", "terragrunt", "aws", "kubectl", "helm", "gcloud", "gsutil", "az", "pulumi", "cdk", "eksctl")
 
 func toSet(ss ...string) map[string]bool {
 	m := make(map[string]bool, len(ss))

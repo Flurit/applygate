@@ -420,10 +420,12 @@ func severityRank(c Class) int {
 		return 1
 	case ApplySavedPlan, UnreviewedApply, UnknownWrapper, Dynamic, CredentialAccess:
 		return 2
-	case Destroy, StateSurgery, CloudDestructive:
+	case SecurityWeakening:
 		return 3
-	case Tampering:
+	case Destroy, StateSurgery, CloudDestructive:
 		return 4
+	case Tampering:
+		return 5
 	}
 	return 0
 }
@@ -594,6 +596,8 @@ func awsArgsOne(base Action, args []shell.Word) (Action, bool) {
 		a.Class, a.Why = CloudDestructive, "suspends bucket versioning"
 	case strings.Contains(op, "delete") || hasAnyPrefix(op, "terminate", "remove-", "deregister", "purge", "schedule-key-deletion", "disable-key", "release-", "revoke-", "close-", "leave-", "disassociate-", "cancel-", "reject-"):
 		a.Class, a.Why = CloudDestructive, "aws "+svc+" "+op+" deletes or terminates resources"
+	case awsWeakens(svc, op, args) != "":
+		a.Class, a.Why = SecurityWeakening, "aws "+svc+" "+op+" "+awsWeakens(svc, op, args)
 	case op == "update-kubeconfig" || op == "login" || svc == "ecr" && op == "get-login-password":
 		// Write only local client configuration (kubeconfig, SSO token cache).
 		a.Class, a.Why = ReadOnly, "aws "+svc+" "+op+" only updates local client configuration"

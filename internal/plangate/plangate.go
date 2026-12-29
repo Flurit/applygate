@@ -602,6 +602,37 @@ func normalActions(in tfjson.Actions) tfjson.Actions {
 	return nil
 }
 
+// portHit names the admin and database ports a rule's port range covers.
+func (rules *Rules) portHit(from, to any, proto any) (string, bool) {
+	f, fok := num(from)
+	t, tok := num(to)
+	if p, _ := proto.(string); p == "-1" || p == "all" {
+		return "all ports", true
+	}
+	if !fok || !tok {
+		return "", false
+	}
+	if f <= 0 && t >= 65535 || f == -1 {
+		return "all ports", true
+	}
+	// Every admin port in the range is named: an update that widens a
+	// range already open on one of them adds the others, which the
+	// update's before/after comparison must see.
+	var hit []string
+	for _, port := range rules.AdminPorts {
+		if float64(port) >= f && float64(port) <= t {
+			hit = append(hit, strconv.Itoa(port))
+		}
+	}
+	switch len(hit) {
+	case 0:
+		return "", false
+	case 1:
+		return "port " + hit[0], true
+	}
+	return "ports " + strings.Join(hit, ", "), true
+}
+
 func exposed(rc *tfjson.ResourceChange, after map[string]any, rules *Rules) []string {
 	if after == nil {
 		return nil
@@ -634,55 +665,26 @@ func exposed(rc *tfjson.ResourceChange, after map[string]any, rules *Rules) []st
 		}
 		return false
 	}
-	portHit := func(from, to any, proto any) (string, bool) {
-		f, fok := num(from)
-		t, tok := num(to)
-		if p, _ := proto.(string); p == "-1" || p == "all" {
-			return "all ports", true
-		}
-		if !fok || !tok {
-			return "", false
-		}
-		if f <= 0 && t >= 65535 || f == -1 {
-			return "all ports", true
-		}
-		// Every admin port in the range is named: an update that widens a
-		// range already open on one of them adds the others, which the
-		// update's before/after comparison must see.
-		var hit []string
-		for _, port := range rules.AdminPorts {
-			if float64(port) >= f && float64(port) <= t {
-				hit = append(hit, strconv.Itoa(port))
-			}
-		}
-		switch len(hit) {
-		case 0:
-			return "", false
-		case 1:
-			return "port " + hit[0], true
-		}
-		return "ports " + strings.Join(hit, ", "), true
-	}
 	switch rc.Type {
 	case "aws_security_group", "aws_default_security_group":
 		ingress, _ := after["ingress"].([]any)
 		for _, r := range ingress {
 			m, _ := r.(map[string]any)
 			if m != nil && open(m["cidr_blocks"], m["ipv6_cidr_blocks"]) {
-				if what, ok := portHit(m["from_port"], m["to_port"], m["protocol"]); ok {
+				if what, ok := rules.portHit(m["from_port"], m["to_port"], m["protocol"]); ok {
 					out = append(out, rc.Address+": ingress from the internet on "+what)
 				}
 			}
 		}
 	case "aws_security_group_rule":
 		if after["type"] == "ingress" && open(after["cidr_blocks"], after["ipv6_cidr_blocks"]) {
-			if what, ok := portHit(after["from_port"], after["to_port"], after["protocol"]); ok {
+			if what, ok := rules.portHit(after["from_port"], after["to_port"], after["protocol"]); ok {
 				out = append(out, rc.Address+": ingress from the internet on "+what)
 			}
 		}
 	case "aws_vpc_security_group_ingress_rule":
 		if open(after["cidr_ipv4"], after["cidr_ipv6"]) {
-			if what, ok := portHit(after["from_port"], after["to_port"], after["ip_protocol"]); ok {
+			if what, ok := rules.portHit(after["from_port"], after["to_port"], after["ip_protocol"]); ok {
 				out = append(out, rc.Address+": ingress from the internet on "+what)
 			}
 		}
@@ -806,6 +808,7 @@ type statement struct {
 	Effect       string          `json:"Effect"`
 	Action       json.RawMessage `json:"Action"`
 	NotAction    json.RawMessage `json:"NotAction"`
+	Resource     json.RawMessage `json:"Resource"`
 	Principal    json.RawMessage `json:"Principal"`
 	NotPrincipal json.RawMessage `json:"NotPrincipal"`
 	Condition    json.RawMessage `json:"Condition"`
