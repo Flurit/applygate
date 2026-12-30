@@ -2,8 +2,10 @@
   "comment": "AWS resource lists for the plan gate. Data, not code: add types here without changing the gate.",
   "stateful_types": [
     "aws_db_instance", "aws_rds_cluster", "aws_rds_cluster_instance", "aws_rds_global_cluster",
-    "aws_docdb_cluster", "aws_neptune_cluster", "aws_dynamodb_table", "aws_dynamodb_global_table",
-    "aws_s3_bucket", "aws_s3_directory_bucket", "aws_ebs_volume", "aws_ebs_snapshot",
+    "aws_dsql_cluster", "aws_docdb_cluster", "aws_docdbelastic_cluster", "aws_neptune_cluster",
+    "aws_dynamodb_table", "aws_dynamodb_global_table", "aws_lightsail_database",
+    "aws_s3_bucket", "aws_s3_directory_bucket", "aws_s3tables_table_bucket", "aws_s3tables_table",
+    "aws_ebs_volume", "aws_ebs_snapshot",
     "aws_efs_file_system", "aws_fsx_lustre_file_system", "aws_fsx_windows_file_system",
     "aws_fsx_ontap_file_system", "aws_fsx_openzfs_file_system",
     "aws_elasticache_cluster", "aws_elasticache_replication_group", "aws_elasticache_serverless_cache",
@@ -11,7 +13,8 @@
     "aws_redshift_cluster", "aws_redshiftserverless_namespace", "aws_kms_key", "aws_kms_replica_key",
     "aws_secretsmanager_secret", "aws_route53_zone", "aws_backup_vault", "aws_backup_plan",
     "aws_backup_vault_lock_configuration", "aws_glacier_vault", "aws_ecr_repository",
-    "aws_kinesis_stream", "aws_msk_cluster", "aws_timestreamwrite_table", "aws_keyspaces_table",
+    "aws_kinesis_stream", "aws_msk_cluster", "aws_keyspaces_table",
+    "aws_timestreamwrite_table", "aws_timestreaminfluxdb_db_instance",
     "aws_qldb_ledger", "aws_cognito_user_pool", "aws_db_snapshot", "aws_db_cluster_snapshot"
   ],
   "routine_replace_types": [
@@ -23,11 +26,12 @@
   ],
   "protection": [
     {"types": ["aws_db_instance", "aws_rds_cluster", "aws_docdb_cluster", "aws_neptune_cluster", "aws_rds_global_cluster"], "attr": "deletion_protection", "when": "change", "unsafe": false, "what": "deletion protection turned off"},
-    {"types": ["aws_db_instance", "aws_rds_cluster", "aws_docdb_cluster", "aws_neptune_cluster", "aws_redshift_cluster"], "attr": "skip_final_snapshot", "when": "both", "unsafe": true, "what": "final snapshot skipped"},
+    {"types": ["aws_db_instance", "aws_rds_cluster", "aws_docdb_cluster", "aws_neptune_cluster", "aws_redshift_cluster", "aws_lightsail_database"], "attr": "skip_final_snapshot", "when": "both", "unsafe": true, "what": "final snapshot skipped"},
     {"types": ["aws_db_instance", "aws_rds_cluster", "aws_docdb_cluster", "aws_neptune_cluster"], "attr": "backup_retention_period", "when": "change", "unsafe": 0, "what": "backup retention set to 0"},
     {"types": ["aws_db_instance"], "attr": "delete_automated_backups", "when": "delete", "unsafe": true, "what": "automated backups deleted with the instance"},
-    {"types": ["aws_s3_bucket"], "attr": "force_destroy", "when": "both", "unsafe": true, "what": "forced bucket destroy enabled"},
-    {"types": ["aws_dynamodb_table"], "attr": "deletion_protection_enabled", "when": "change", "unsafe": false, "what": "deletion protection turned off"},
+    {"types": ["aws_s3_bucket", "aws_s3tables_table_bucket"], "attr": "force_destroy", "when": "both", "unsafe": true, "what": "forced bucket destroy enabled"},
+    {"types": ["aws_dsql_cluster"], "attr": "force_destroy", "when": "both", "unsafe": true, "what": "forced cluster destroy enabled"},
+    {"types": ["aws_dynamodb_table", "aws_dsql_cluster"], "attr": "deletion_protection_enabled", "when": "change", "unsafe": false, "what": "deletion protection turned off"},
     {"types": ["aws_dynamodb_table"], "attr": "point_in_time_recovery.0.enabled", "when": "change", "unsafe": false, "what": "point-in-time recovery turned off"},
     {"types": ["aws_s3_bucket_versioning"], "attr": "versioning_configuration.0.status", "when": "change", "unsafe": "Suspended", "what": "bucket versioning suspended"},
     {"types": ["aws_s3_bucket_versioning"], "attr": "versioning_configuration.0.status", "when": "change", "unsafe": "Disabled", "what": "bucket versioning disabled"},
