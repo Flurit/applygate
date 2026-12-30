@@ -98,6 +98,25 @@ func TestRealPlanGCP(t *testing.T) {
 	}
 }
 
+func TestAWSStatefulDestroy(t *testing.T) {
+	R := DefaultRules()
+	for _, typ := range []string{
+		"aws_dsql_cluster", "aws_docdbelastic_cluster", "aws_lightsail_database",
+		"aws_timestreaminfluxdb_db_instance", "aws_s3tables_table_bucket", "aws_s3tables_table",
+	} {
+		t.Run(typ, func(t *testing.T) {
+			js := planJSON(rc{typ + ".data", typ, []string{"delete"}, map[string]any{}, nil})
+			res, err := Evaluate(Input{PlanJSON: js, MaxDestroy: -1}, R)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s := rules(t, res)["stateful-destroyed"]; s != preflight.Critical {
+				t.Fatalf("want critical stateful-destroyed, got %+v", res.Findings)
+			}
+		})
+	}
+}
+
 func TestRules(t *testing.T) {
 	R := DefaultRules()
 	cases := []struct {
@@ -117,6 +136,14 @@ func TestRules(t *testing.T) {
 			Input{MaxDestroy: -1}, []string{"protection-removed"}, nil},
 		{"dynamodb delete", []rc{{"aws_dynamodb_table.t", "aws_dynamodb_table", []string{"delete"}, map[string]any{"name": "t"}, nil}},
 			Input{MaxDestroy: -1}, []string{"stateful-destroyed"}, []string{"destroy-count"}},
+		{"DSQL deletion protection off", []rc{{"aws_dsql_cluster.db", "aws_dsql_cluster", []string{"update"}, map[string]any{"deletion_protection_enabled": true}, map[string]any{"deletion_protection_enabled": false}}},
+			Input{MaxDestroy: -1}, []string{"protection-removed"}, []string{"stateful-destroyed"}},
+		{"DSQL force destroy enabled", []rc{{"aws_dsql_cluster.db", "aws_dsql_cluster", []string{"update"}, map[string]any{"force_destroy": false}, map[string]any{"force_destroy": true}}},
+			Input{MaxDestroy: -1}, []string{"protection-removed"}, []string{"stateful-destroyed"}},
+		{"Lightsail delete without final snapshot", []rc{{"aws_lightsail_database.db", "aws_lightsail_database", []string{"delete"}, map[string]any{"skip_final_snapshot": true}, nil}},
+			Input{MaxDestroy: -1}, []string{"stateful-destroyed", "protection-removed"}, nil},
+		{"S3 table bucket replaced with force destroy", []rc{{"aws_s3tables_table_bucket.b", "aws_s3tables_table_bucket", []string{"delete", "create"}, map[string]any{"force_destroy": true}, map[string]any{"force_destroy": false}}},
+			Input{MaxDestroy: -1}, []string{"stateful-destroyed", "protection-removed"}, nil},
 		{"backup retention to zero", []rc{{"aws_db_instance.d", "aws_db_instance", []string{"update"}, map[string]any{"backup_retention_period": 7.0}, map[string]any{"backup_retention_period": 0.0}}},
 			Input{MaxDestroy: -1}, []string{"protection-removed"}, nil},
 		{"ssh open via vpc ingress rule", []rc{{"aws_vpc_security_group_ingress_rule.s", "aws_vpc_security_group_ingress_rule", []string{"create"}, nil, map[string]any{"cidr_ipv4": "0.0.0.0/0", "from_port": 22.0, "to_port": 22.0, "ip_protocol": "tcp"}}},
