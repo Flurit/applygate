@@ -2,6 +2,19 @@
 
 What to do when you upgrade from an earlier release. Every change is in [CHANGELOG.md](../CHANGELOG.md).
 
+## To v0.12.0
+
+More cloud commands are blocked or asked about. Nothing needs doing unless one of the costs below lands on a command you run often. Hooks, configs and trust carry over as they are, and the plugin exception under v0.6.1 below holds here too.
+
+- **Blocked in a protected tier now, asked about elsewhere:** `sam delete`, `cdk destroy` (also through `npx` and other package runners) and `eksctl delete`. In a repository with no config every directory is protected, so they are blocked there; list the directories of throwaway stacks in a standard or disposable environment to be asked instead.
+- **Blocked in a protected tier now, allowed elsewhere as before:** AWS calls that grant an admin policy, open an admin or database port to the internet, or stop CloudTrail logging. The class is `security-weakening`; [limits.md](limits.md), "Cloud CLIs and network requests", lists the calls.
+- **Asked about in every tier now:** cloud commands that print a credential, such as `aws sts assume-role`, `aws redshift get-cluster-credentials`, `az storage account keys list` and `gcloud services api-keys get-key-string`. An agent that signs in this way asks each time; sign in before starting the agent to avoid it.
+- **Azure changes that counted as reads ask in a protected tier now,** such as `az policy definition version create`. **Fewer asks:** `az lock list`, `az tag list` and other lists in a group named after a verb.
+- **In the plan check, six more AWS data stores count as stateful:** Aurora DSQL, DocumentDB elastic clusters, Lightsail databases, Timestream for InfluxDB, S3 table buckets and S3 tables. A plan that destroys or replaces one, or turns off its protection, is blocked in a protected tier and asked about in a standard one, also when `plan_gate.max_destroy` leaves room for it.
+- **`trivy --cache-dir`** asks in a protected directory of a configured repository.
+- **A `wrappers:` entry for `cdk` or `sam` in a repository config is ignored now,** because applygate reads their commands itself. `applygate doctor` lists it.
+- **`applygate scan`** judges past calls with the new rules, so a scan from v0.12.0 can show more blocks and asks than one from v0.11.1 on the same sessions.
+
 ## To v0.11.1
 
 Two security fixes; nothing needs doing beyond installing it. Hooks, configs and trust carry over as they are.
