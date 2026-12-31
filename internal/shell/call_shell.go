@@ -171,7 +171,9 @@ func (a *analyzer) shell(bn string, rest []Word, cmdSt, st *state, via []string,
 			if t == "-o" && i+1 < len(rest) && rest[i+1].Text == "allexport" {
 				child.allexport = true
 			}
-			i += 2
+			// The option's name can be missing: bash then lists its options and
+			// reads its commands as if the option were not there.
+			i = min(i+2, len(rest))
 			continue
 		}
 		if t == "--" {

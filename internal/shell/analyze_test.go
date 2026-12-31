@@ -61,6 +61,10 @@ func TestAnalyze(t *testing.T) {
 		{"make -n destroy", nil, []string{"terraform"}},
 		{"./scripts/down.sh", []string{"/repo/envs/prod: terraform destroy -auto-approve"}, nil},
 		{"bash scripts/down.sh", []string{"/repo/envs/prod: terraform destroy -auto-approve"}, nil},
+		// -o, +o, -O and +O with no option name after them.
+		{"echo 'terraform destroy' | bash +O", []string{"/repo: terraform destroy"}, nil},
+		{"echo 'terraform destroy' | sh -o", []string{"/repo: terraform destroy"}, nil},
+		{"sh +O; terraform destroy", []string{"/repo: terraform destroy", "PROBLEM: sh reads its commands from its standard input"}, nil},
 		{"python3 tools/x.py", []string{"PROBLEM: "}, nil},
 		{`python3 -c "import os; os.system('terraform destroy')"`, []string{"PROBLEM: python3 code mentions"}, nil},
 		{"sudo -u ops env AWS_PROFILE=prod timeout 30 terraform apply -auto-approve", []string{"/repo: terraform apply -auto-approve"}, nil},
