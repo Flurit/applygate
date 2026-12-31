@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.12.1 (2026-12-31)
+
+A security fix: a command given to `sh -c` after a lone dash, or after the name of an option in the same cluster, was not judged, and one form was allowed in a protected tier. v0.12.0 and earlier releases are affected (checked back to v0.6.0). Upgrade if your agents can run shell commands. Hooks, configs and trust carry over; [docs/upgrading.md](docs/upgrading.md) says what to check.
 
 - **Security fix, behaviour change: `sh -c` is judged by the word the shell runs.** `bash -c - 'terraform destroy'` was allowed in every tier, a protected one included: the lone dash, which only ends the options, was read as the command. `bash -cO extglob 'terraform destroy'` and `bash -co posix '…'` were allowed in a standard tier and asked about in a protected one, because the option's name was read as the command. All are judged as `terraform destroy` now. The options of each shell are read as that shell reads them, and a test compares the result with the shells installed where it runs.
 - **Behaviour change: `bash -eo pipefail -c '…'` is judged by its command.** It asked in every tier, because `pipefail` was taken for a script. `bash -s FILE` is judged by its standard input, which is what it runs, and no longer by the file. `bash -h` asks: it does not print help but starts a shell.
