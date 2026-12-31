@@ -1,7 +1,7 @@
 # The applygate release the Claude Code plugin downloads when applygate is not
-# on PATH: sha256 and archive name, from the signed checksums.txt of v0.12.0.
+# on PATH: sha256 and archive name, from the signed checksums.txt of v0.12.1.
 # Written by scripts/pin-plugin-release.sh; do not edit by hand.
-2f412f619ccd2c5370ed165d1c81c92944e97ba6609ef1cc92c69a8692787e00  applygate_0.12.0_darwin_amd64.tar.gz
-c95765f27e5325092006e606eafb4adcd1f1ad8a18f8b8c70b4534b87f95db36  applygate_0.12.0_darwin_arm64.tar.gz
-d10708cc29e3ced2e5ce27f0d4ba77fe9f555f97ec084142cb270b3d598505bb  applygate_0.12.0_linux_amd64.tar.gz
-67561b9ffa3c4e7881050c5db9a21ee80ad5e5478860ab38cfb6b73b083f1748  applygate_0.12.0_linux_arm64.tar.gz
+ca66514dc4fc53b080dfbc541eb0b46d850ed177e1536c7aa43e5c6ca92df7f1  applygate_0.12.1_darwin_amd64.tar.gz
+b4212d79f601a98d01cf1add70ad00fb59b20b81f23eb2793e25bed722518e55  applygate_0.12.1_darwin_arm64.tar.gz
+27f688892d484815f59cbde4584268c57416eb79297f9f7afa366c0f6274cc6a  applygate_0.12.1_linux_amd64.tar.gz
+5df77965aca9941dda6f15e0e38ad70c7e0888cc4d33b4a188d20e999bb16ddf  applygate_0.12.1_linux_arm64.tar.gz

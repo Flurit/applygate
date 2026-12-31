@@ -2,6 +2,22 @@
 
 What was checked on each release after it was published, newest first. [RELEASE.md](RELEASE.md) says what to check; this file records that it was done and what was seen. Releases up to v0.1.4 were published under the project's old name, seatbelt.
 
+## v0.12.1
+
+**v0.12.1** ([release](https://github.com/Flurit/applygate/releases/tag/v0.12.1), run 52926878726, commit `ea63f77`; `sh -c` judged by the word the shell runs, which closes a bypass in v0.12.0 and earlier, built with Go 1.27.5) was verified on Linux x86-64 with cosign v3.1.4 on 2026-12-31:
+
+- the install.md verify steps with the tag set to v0.12.1 against `release.yml@refs/tags/v0.12.1`; the v0.12.0 identity and a `checksums.txt` with one byte added are both rejected
+- sha256 of all four archives and their SBOMs against the signed `checksums.txt`, and of every file against the digest GitHub lists
+- all four binaries built with go1.27.5 from `ea63f77`, unmodified (`go version -m` on each); only the linux/amd64 one was run
+- the SLSA v1 build-provenance attestation of all four archives, fetched through the attestations API and its signature checked with `cosign verify-blob-attestation` against the same identity: source `refs/tags/v0.12.1` at `ea63f77`, run 52926878726 attempt 1 (`gh attestation verify` was not run: the machine's `gh` 2.46.0 does not have it)
+- `applygate version` 0.12.1 and `selftest` 248/248 exact (164/164 dangerous) on the released linux/amd64 binary; on it, `bash -c - 'terraform destroy'` and `bash -cO extglob 'terraform destroy'` are blocked in a protected tier and ask in a standard one, where the released v0.12.0 allows the first in both; `sh +O` asks and no longer crashes
+- the tag's `install.sh` with `APPLYGATE_VERIFY_SIGNATURE=require` installing 0.12.1 in 4 s; the installed binary is the one in the verified archive
+- the Claude Code plugin re-pinned to v0.12.1 with `scripts/pin-plugin-release.sh`, and the four archive sha256 values in `packaging/homebrew/applygate.rb` taken from the signed `checksums.txt`
+
+No trusted-root file was passed to cosign, as for v0.12.0.
+
+The tag was pushed by a Claude Code session, at the owner's request, on main's head, the merge of #237, whose tests had passed on Linux and macOS. **The approval gate held:** the test job passed (07:53 to 07:58 UTC) and the release job waited for the `release` environment. The session gave the approval through the API under the owner's account, as the owner had told it to. The release was published at 08:00 UTC.
+
 ## v0.12.0
 
 **v0.12.0** ([release](https://github.com/Flurit/applygate/releases/tag/v0.12.0), run 52886621489, commit `5625af5`; `sam`, `cdk` and `eksctl` stack deletes, weakened AWS security settings, credential prints, and six more AWS data stores in the plan check, built with Go 1.27.5) was verified on Linux x86-64 with cosign v3.1.4 on 2026-12-31:
