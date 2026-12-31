@@ -2,6 +2,22 @@
 
 What was checked on each release after it was published, newest first. [RELEASE.md](RELEASE.md) says what to check; this file records that it was done and what was seen. Releases up to v0.1.4 were published under the project's old name, seatbelt.
 
+## v0.12.0
+
+**v0.12.0** ([release](https://github.com/Flurit/applygate/releases/tag/v0.12.0), run 52886621489, commit `5625af5`; `sam`, `cdk` and `eksctl` stack deletes, weakened AWS security settings, credential prints, and six more AWS data stores in the plan check, built with Go 1.27.5) was verified on Linux x86-64 with cosign v3.1.4 on 2026-12-31:
+
+- the install.md verify steps with the tag set to v0.12.0 against `release.yml@refs/tags/v0.12.0`; the v0.11.1 identity and a `checksums.txt` with one byte added are both rejected
+- sha256 of all four archives and their SBOMs against the signed `checksums.txt`, and of every file against the digest GitHub lists
+- all four binaries built with go1.27.5 from `5625af5`, unmodified (`go version -m` on each)
+- the SLSA v1 build-provenance attestation of all four archives, fetched through the attestations API and its signature checked with `cosign verify-blob-attestation` against the same identity: source `refs/tags/v0.12.0` at `5625af5`, run 52886621489 attempt 1 (`gh attestation verify` was not run: the machine's `gh` 2.46.0 does not have it)
+- `applygate version` 0.12.0 and `selftest` 248/248 exact (164/164 dangerous) on the released linux/amd64 binary; on it, with no config, `sam delete`, `cdk destroy`, `eksctl delete cluster` and `aws s3api delete-public-access-block` are blocked and `aws s3 ls` is allowed
+- the tag's `install.sh` with `APPLYGATE_VERIFY_SIGNATURE=require` installing 0.12.0 in 4 s; the installed binary is the one in the verified archive
+- the Claude Code plugin re-pinned to v0.12.0 with `scripts/pin-plugin-release.sh`, and the four archive sha256 values in `packaging/homebrew/applygate.rb` taken from the signed `checksums.txt`
+
+No trusted-root file was passed to cosign this time, unlike v0.11.0 and v0.11.1.
+
+The tag was pushed by a Claude Code session, at the owner's request, on main's head, the merge of #234. That commit's tests had passed on Linux; its macOS job never got a runner. The release branch (#234) and main with both Go dependency updates (#226, #227) had each passed on macOS, but not the two together. **The approval gate held:** the test job passed (02:29 to 02:33 UTC) and the release job waited for the `release` environment. The owner could not approve it in GitHub's mobile app and told the session to, so the approval was given through the API under the owner's account. The release was published at 02:39 UTC.
+
 ## v0.11.1
 
 **v0.11.1** ([release](https://github.com/Flurit/applygate/releases/tag/v0.11.1), run 51118489892, commit `04e1081`; commands run inside containers are followed for Terraform and held to the guard-file rules, built with Go 1.27.5) was verified on Linux x86-64 with cosign v3.1.4 on 2026-12-22:
