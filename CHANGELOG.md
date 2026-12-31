@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Security fix, behaviour change: `sh -c` is judged by the word the shell runs.** `bash -c - 'terraform destroy'` was allowed in every tier, a protected one included: the lone dash, which only ends the options, was read as the command. `bash -cO extglob 'terraform destroy'` and `bash -co posix '…'` were allowed in a standard tier and asked about in a protected one, because the option's name was read as the command. All are judged as `terraform destroy` now. The options of each shell are read as that shell reads them, and a test compares the result with the shells installed where it runs.
+- **Behaviour change: `bash -eo pipefail -c '…'` is judged by its command.** It asked in every tier, because `pipefail` was taken for a script. `bash -s FILE` is judged by its standard input, which is what it runs, and no longer by the file. `bash -h` asks: it does not print help but starts a shell.
+- **Behaviour change: options that hide what a shell runs ask.** `fish -c CMD -C OTHER` runs both commands, and `bash -k` changes how words are read.
 - **A shell option with its name missing no longer crashes the analysis.** `sh +O`, or `-o`, `+o` or `-O` as the last word of a `sh`, `bash` or `zsh` call, ended in an internal error, and the whole command was refused. It is judged now as bash runs it: a shell that reads its commands from standard input. Found by the fuzz test in CI.
 
 ## v0.12.0 (2026-12-30)
