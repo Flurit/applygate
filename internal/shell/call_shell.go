@@ -152,94 +152,87 @@ var envLong = []string{"ignore-environment", "null", "unset", "chdir", "split-st
 	"default-signal", "ignore-signal", "list-signal-handling", "help", "version"}
 
 // shell handles sh/bash/zsh invocations: -c strings, script files and stdin.
-func (a *analyzer) shell(bn string, rest []Word, cmdSt, st *state, via []string, depth int, in stdin) {
+func (a *analyzer) shell(bn string, words []Word, cmdSt, st *state, via []string, depth int, in stdin) {
 	child := cmdSt.childState()
-	var hasC, info bool
-	var rcfiles []Word
-	i := 0
-	for i < len(rest) {
-		t := rest[i].Text
-		if t == "--version" || t == "--help" || t == "-h" {
-			info = true
-		}
-		if (t == "--rcfile" || t == "--init-file") && i+1 < len(rest) {
-			rcfiles = append(rcfiles, rest[i+1])
-			i += 2
-			continue
-		}
-		if t == "-o" || t == "+o" || t == "-O" || t == "+O" {
-			if t == "-o" && i+1 < len(rest) && rest[i+1].Text == "allexport" {
-				child.allexport = true
-			}
-			// The option's name can be missing: bash then lists its options and
-			// reads its commands as if the option were not there.
-			i = min(i+2, len(rest))
-			continue
-		}
-		if t == "--" {
-			i++
-			break
-		}
-		if strings.HasPrefix(t, "--") {
-			i++
-			continue
-		}
-		if (strings.HasPrefix(t, "-") || strings.HasPrefix(t, "+")) && len(t) > 1 {
-			if strings.Contains(t[1:], "c") {
-				hasC = true
-			}
-			if t[0] == '-' && strings.Contains(t[1:], "a") {
-				child.allexport = true
-			}
-			i++
-			continue
-		}
-		break
+	o := readShellOpts(bn, words)
+	rest := o.rest
+	child.allexport = child.allexport || o.allexport
+	child.cdableVars = child.cdableVars || o.cdable
+	for _, why := range o.unclear {
+		a.unbounded(st, via, bn+" "+joinWords(words), bn+" with "+why+", so what it runs is not certain")
 	}
-	rest = rest[i:]
-	a.startupFiles(bn, rcfiles, cmdSt, child, st, via, depth)
-	label := bn
-	switch {
-	case hasC:
+	a.startupFiles(bn, o.rcfiles, cmdSt, child, st, via, depth)
+	bash := bn == "bash"
+	if o.command {
 		if len(rest) == 0 {
 			return
 		}
-		if !rest[0].Resolved {
-			a.unbounded(st, via, bn+" -c "+rest[0].Text, bn+" -c with a command string that cannot be resolved statically, which may run anywhere")
-			return
+		a.shellCommand(bn, rest, child, st, via, depth)
+		// bash ignores -s next to -c; dash runs the command and then reads
+		// its standard input.
+		if o.stdin && !bash {
+			a.shellStdin(bn, child, st, via, depth, in)
 		}
-		// sh -c 'cmd' arg0 arg1...: the first word after the string is $0.
-		if len(rest) > 1 {
-			child.arg0 = value{text: rest[1].Text, ok: rest[1].Resolved}
-			child.params = valuesOf(rest[2:])
-		}
-		a.source(rest[0].Text, child, append(via, label+" -c"), depth+1)
-	case len(rest) > 0:
-		if !rest[0].Resolved {
-			a.unbounded(st, via, bn+" "+joinWords(rest), bn+" running a script whose name cannot be resolved (a process substitution, a variable), which may run anywhere")
-			return
-		}
-		b, err := a.read(st, rest[0].Text)
-		if errorsIsWritten(err) {
-			// Written in this command: what it does, and where (it may cd
-			// anywhere), is unknown.
-			a.unbounded(st, via, bn+" "+rest[0].Text, "script cannot be read: "+err.Error())
-			return
-		}
-		if err != nil {
-			a.problem(st, via, bn+" "+rest[0].Text, "script cannot be read: "+err.Error())
-			return
-		}
-		child.params = valuesOf(rest[1:])
-		child.arg0 = value{text: rest[0].Text, ok: true}
-		a.source(string(b), child, append(via, bn+" "+rest[0].Text), depth+1)
+		return
+	}
+	// With -s the words are parameters, not a script. dash takes +s as the
+	// opposite, so both are judged there.
+	fromStdin := o.stdin || o.stdinPlus
+	if len(rest) > 0 && (!fromStdin || o.stdinPlus && !bash) {
+		a.shellScript(bn, rest, child, st, via, depth)
+	}
+	if fromStdin {
+		child.params = valuesOf(rest)
+	}
+	if fromStdin || len(rest) == 0 && (in.present || !o.info) {
+		a.shellStdin(bn, child, st, via, depth, in)
+	}
+}
+
+// shellCommand follows sh -c 'cmd' arg0 arg1...: the first word after the
+// string is $0.
+func (a *analyzer) shellCommand(bn string, rest []Word, child, st *state, via []string, depth int) {
+	if !rest[0].Resolved {
+		a.unbounded(st, via, bn+" -c "+rest[0].Text, bn+" -c with a command string that cannot be resolved statically, which may run anywhere")
+		return
+	}
+	if len(rest) > 1 {
+		child.arg0 = value{text: rest[1].Text, ok: rest[1].Resolved}
+		child.params = valuesOf(rest[2:])
+	}
+	a.source(rest[0].Text, child, append(via, bn+" -c"), depth+1)
+}
+
+// shellScript follows sh FILE arg1...
+func (a *analyzer) shellScript(bn string, rest []Word, child, st *state, via []string, depth int) {
+	if !rest[0].Resolved {
+		a.unbounded(st, via, bn+" "+joinWords(rest), bn+" running a script whose name cannot be resolved (a process substitution, a variable), which may run anywhere")
+		return
+	}
+	b, err := a.read(st, rest[0].Text)
+	if errorsIsWritten(err) {
+		// Written in this command: what it does, and where (it may cd
+		// anywhere), is unknown.
+		a.unbounded(st, via, bn+" "+rest[0].Text, "script cannot be read: "+err.Error())
+		return
+	}
+	if err != nil {
+		a.problem(st, via, bn+" "+rest[0].Text, "script cannot be read: "+err.Error())
+		return
+	}
+	child.params = valuesOf(rest[1:])
+	child.arg0 = value{text: rest[0].Text, ok: true}
+	a.source(string(b), child, append(via, bn+" "+rest[0].Text), depth+1)
+}
+
+// shellStdin follows a shell that reads its commands from standard input.
+func (a *analyzer) shellStdin(bn string, child, st *state, via []string, depth int, in stdin) {
+	switch {
+	case in.present && !in.known:
+		a.unbounded(st, via, in.desc+" | "+bn, "text piped into "+bn+" cannot be resolved statically, which may run anywhere")
 	case in.present:
-		if !in.known {
-			a.unbounded(st, via, in.desc+" | "+bn, "text piped into "+bn+" cannot be resolved statically, which may run anywhere")
-			return
-		}
 		a.source(in.text, child, append(via, in.desc+" | "+bn), depth+1)
-	case !info:
+	default:
 		// A shell with no command string and no script reads commands from its
 		// standard input: a descriptor opened earlier (exec <<< TEXT, exec 3<
 		// FILE and <&3), a file opened for reading and writing (<>), or the

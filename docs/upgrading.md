@@ -2,6 +2,14 @@
 
 What to do when you upgrade from an earlier release. Every change is in [CHANGELOG.md](../CHANGELOG.md).
 
+## To v0.12.1
+
+A security fix; nothing needs doing beyond installing it. Hooks, configs and trust carry over as they are.
+
+- **Judged by the command now:** `bash -c - '…'`, and `sh`, `bash`, `zsh` or `ksh` with an option name after the `-c` cluster (`bash -cO extglob '…'`, `bash -co posix '…'`). A destroy written that way is blocked in a protected tier and asked about in a standard one.
+- **Fewer asks:** `bash -eo pipefail -c '…'` is judged by its command, so a harmless one is allowed in a standard tier. A protected tier still asks.
+- **Asked about now:** `bash -h`, which starts a shell; `bash -k`; and `fish`, `nu`, `xonsh` or `elvish` with an option after the `-c` command.
+
 ## To v0.12.0
 
 More cloud commands are blocked or asked about. Nothing needs doing unless one of the costs below lands on a command you run often. Hooks, configs and trust carry over as they are, and the plugin exception under v0.6.1 below holds here too.
