@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A shell option with its name missing no longer crashes the analysis.** `sh +O`, or `-o`, `+o` or `-O` as the last word of a `sh`, `bash` or `zsh` call, ended in an internal error, and the whole command was refused. It is judged now as bash runs it: a shell that reads its commands from standard input. Found by the fuzz test in CI.
+
 ## v0.12.0 (2026-12-30)
 
 Closes gaps in how cloud commands are judged: AWS stack deletes through `sam`, `cdk` and `eksctl`, AWS calls that weaken security, commands on AWS, Azure and Google Cloud that print a credential, and Azure changes that were read as harmless. The plan check also covers six more AWS data stores. Upgrade if your agents can use a cloud CLI. More commands are blocked or asked about than in v0.11.1. Hooks, configs and trust carry over; [docs/upgrading.md](docs/upgrading.md) says what to check.
