@@ -37,7 +37,7 @@ The analyzer parses the command as bash and walks it in order.
 - `sudo`, `env` (including `-C` and `-S`), `timeout`, `nice`, `nohup`, `xargs`, `watch`, `find -exec`, `ssh`, `docker run <terraform image>`, and Terraform started in a container by a shell, a wrapper or `--entrypoint`;
 - Makefile recipes, package scripts (`npm run`, `pnpm`, `yarn`, `bun run`, and the install scripts an install runs) and readable shell scripts.
 
-**Commands that programs run through their own options** are analyzed too: git aliases and `rebase -x`, `ssh -o ProxyCommand`, `flock -c`, `su -c`, `conda run`, `nix run`, `env -S`.
+**Commands that programs run through their own options** are analyzed too: git aliases and `rebase -x`, `ssh -o ProxyCommand`, `flock -c`, `su -c`, `runuser -u`, `conda run`, `nix run`, `env -S`.
 
 **Static output** is computed for `echo`, `printf`, `cat`, `base64 -d`, `base32 -d`, `gzip`/`gunzip`/`zcat`, `tee`, `xxd -r -p`, `rev`, `dirname`, `basename`, `pwd` and `which`.
 
