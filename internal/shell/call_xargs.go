@@ -9,56 +9,24 @@ import (
 // -i or -J the placeholder is replaced by each input line; otherwise the
 // input's words are appended. Known stdin (echo x | xargs ...) is used as
 // is; unknown stdin makes the substituted words unresolved.
-func (a *analyzer) xargs(rest []Word, redirs []Redir, cmdSt, st *state, via []string, depth int, in stdin) {
-	valued := toSet("-I", "-J", "-n", "-P", "-d", "-a", "-E", "-L", "-s", "-R", "-S", "--max-args", "--max-procs",
-		"--delimiter", "--arg-file", "--max-lines", "--max-chars", "--eof")
+func (a *analyzer) xargs(o optReading, redirs []Redir, cmdSt, st *state, via []string, depth int, in stdin) {
 	repl, fromFile, splits := "", false, false
-	i := 0
-	for i < len(rest) {
-		t := rest[i].Text
-		if t == "--" {
-			i++
-			break
-		}
-		if !strings.HasPrefix(t, "-") || len(t) < 2 {
-			break
-		}
-		name, val, eq := strings.Cut(t, "=")
-		// Another delimiter (-0, -d), or lines taken as units (-L): the
-		// items are not the words of the input, which only the default
-		// splitting gives.
-		if strings.HasPrefix(t, "--") {
-			for _, l := range []string{"--null", "--delimiter", "--max-lines"} {
-				if len(name) >= 3 && strings.HasPrefix(l, name) {
-					splits = true
-				}
+	for _, opt := range o.opts {
+		switch opt.name {
+		case "I", "J", "i":
+			repl = opt.val.Text
+			if repl == "" {
+				repl = "{}"
 			}
-		} else if strings.ContainsAny(name[1:], "0dL") && !strings.HasPrefix(t, "-I") && !strings.HasPrefix(t, "-J") && !strings.HasPrefix(t, "-i") && !strings.HasPrefix(t, "-a") {
+		case "a":
+			fromFile = true
+		case "0", "d", "L", "l":
+			// Another delimiter, or lines taken as units: the items are not
+			// the words of the input, which only the default splitting gives.
 			splits = true
 		}
-		switch {
-		case name == "-I" || name == "-J":
-			if i+1 < len(rest) {
-				repl = rest[i+1].Text
-			}
-		case strings.HasPrefix(t, "-I") || strings.HasPrefix(t, "-J"):
-			repl = t[2:]
-		case t == "-i" || name == "--replace":
-			repl = "{}"
-			if eq && val != "" {
-				repl = val
-			}
-		case strings.HasPrefix(t, "-i"):
-			repl = t[2:]
-		case name == "-a" || name == "--arg-file" || strings.HasPrefix(t, "-a"):
-			fromFile = true
-		}
-		if valued[name] && !eq {
-			i++
-		}
-		i++
 	}
-	r := rest[min(i, len(rest)):]
+	r := o.rest
 	if len(r) == 0 {
 		r = lits("echo")
 	}
@@ -122,14 +90,8 @@ var parallelPH = regexp.MustCompile(`\{[0-9]*[./#%]*[./]*\}`)
 // argument in place of {} (or appended). Arguments after ::: are known;
 // arguments from stdin are known when stdin is. With no command, each
 // argument is itself a command line.
-func (a *analyzer) parallel(rest []Word, redirs []Redir, cmdSt, st *state, via []string, depth int, in stdin) {
-	valued := map[string]bool{
-		"-j": true, "--jobs": true, "-N": true, "-n": true, "-L": true, "--max-lines": true,
-		"-P": true, "--delay": true, "--timeout": true, "-S": true, "--sshlogin": true,
-		"--colsep": true, "-d": true, "--delimiter": true, "-I": true, "--joblog": true, "--results": true,
-		"-a": true, "--arg-file": true, "--tmpdir": true, "--workdir": true, "--wd": true,
-	}
-	r := skipFlags(rest, valued)
+func (a *analyzer) parallel(rest []Word, o optReading, redirs []Redir, cmdSt, st *state, via []string, depth int, in stdin) {
+	r := o.rest
 	sep := -1
 	for i, w := range r {
 		if t := w.Text; t == ":::" || t == "::::" || t == ":::+" || t == "::::+" {
@@ -162,7 +124,7 @@ func (a *analyzer) parallel(rest []Word, redirs []Redir, cmdSt, st *state, via [
 	}
 	child := st.childState()
 	cs := cmdSt
-	if movesDir(rest[:len(rest)-len(r)]) {
+	if o.has("wd") || o.has("workdir") {
 		// --wd DIR: the jobs run there.
 		child.dir = ""
 		cs = cmdSt.clone()

@@ -20,7 +20,8 @@ func base(name string) string { return ProgName(name) }
 // bypassesFunctions are the wrappers that look a program up on PATH: a shell
 // function or alias of the same name is not what they run.
 var bypassesFunctions = toSet("command", "exec", "builtin", "nohup", "chronic", "unbuffer", "setsid", "caffeinate", "env", "env -s",
-	"timeout", "nice", "ionice", "stdbuf", "taskset", "sudo", "doas", "xargs", "find", "parallel", "chroot", "terragrunt")
+	"timeout", "nice", "ionice", "stdbuf", "taskset", "sudo", "doas", "xargs", "find", "parallel", "chroot", "terragrunt", "flock",
+	"time", "nsenter", "unshare")
 
 // shellBuiltins act only inside the shell; their names are case-sensitive.
 var shellBuiltins = toSet("cd", "chdir", "pushd", "popd", "dirs", "alias", "unalias", "eval", "source", ".", "trap", "read", "mapfile",

@@ -672,7 +672,7 @@ func (a *analyzer) stmt(s *syntax.Stmt, st *state, via []string, depth int, in s
 	case *syntax.DeclClause:
 		a.declClause(c, st, via, depth)
 	case *syntax.TimeClause:
-		a.stmt(c.Stmt, st, via, depth, in)
+		a.stmt(timeProgram(c.Stmt), st, via, depth, in)
 	case *syntax.CoprocClause:
 		a.stmt(c.Stmt, st.clone(), via, depth, in)
 	case *syntax.TestClause, *syntax.ArithmCmd, *syntax.LetClause:

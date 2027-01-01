@@ -139,7 +139,8 @@ func envRunner(bn string, rest []Word) (cmd []Word, script *Word, ok bool) {
 			if c, ok := afterDashDash(rest[1:]); ok {
 				return c, nil, true
 			}
-			return skipFlags(rest[1:], nil), nil, true
+			readings, _ := wrapperOptions[bn].readOptions(rest[1:], false)
+			return readings[0].rest, nil, true
 		}
 	case "nix":
 		if len(rest) >= 2 && rest[0].Text == "run" {
