@@ -38,21 +38,33 @@ func (a *analyzer) toolRunner(c *callCtx) (handled bool) {
 			}
 		}
 	case "xargs":
-		a.xargs(rest, redirs, cmdSt, st, via, depth, in)
+		a.unwrap(c, func(o optReading) { a.xargs(o, redirs, cmdSt, st, via, depth, in) })
 		return
 	case "parallel":
-		a.parallel(rest, redirs, cmdSt, st, via, depth, in)
+		a.unwrap(c, func(o optReading) { a.parallel(rest, o, redirs, cmdSt, st, via, depth, in) })
 		return
 	case "ssh":
 		a.sshOptions(bn, rest, cmdSt, via, depth)
 		// ssh [opts] host [command...]: the remote command runs elsewhere,
 		// but we still look at it so a remote terraform destroy is not hidden.
-		r := skipFlags(rest, map[string]bool{"-p": true, "-i": true, "-l": true, "-o": true, "-F": true, "-J": true, "-L": true, "-R": true, "-D": true, "-E": true, "-S": true, "-W": true, "-b": true, "-c": true, "-m": true, "-O": true, "-Q": true, "-w": true, "-B": true, "-e": true, "-I": true})
-		if len(r) > 1 {
-			rs := st.childState()
-			rs.dir = ""
-			a.reparseIn(r[1:], rs, via, "ssh "+r[0].Text, depth)
-		}
+		a.unwrap(c, func(o optReading) {
+			if len(o.rest) == 0 {
+				return
+			}
+			host := o.rest[0]
+			// More options may follow the host.
+			after, unclear := wrapperOptions["ssh"].readOptions(o.rest[1:], false)
+			if unclear {
+				a.unclearOption(c)
+			}
+			for _, r := range after {
+				if len(r.rest) > 0 {
+					rs := st.childState()
+					rs.dir = ""
+					a.reparseIn(r.rest, rs, via, "ssh "+host.Text, depth)
+				}
+			}
+		})
 		record()
 		return
 	case "find", "fd":

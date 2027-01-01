@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Behaviour change: `su` and `runuser` are read the way they read their own options.** `su -lc 'terraform destroy'`, `su -c'…'` and `runuser -u USER -- terraform destroy` only asked in a protected tier and are blocked there now. With two `-c` options only the first was judged, while Linux runs the last: `su -c true -c 'terraform destroy'` was allowed outside a protected tier and asks now. `runuser -u USER -- ls` no longer asks outside a protected tier. The forms were checked against the real programs.
+- **Behaviour change: the options of wrappers are read as the wrappers read them.** `sudo -nu deploy aws s3 rb s3://prod-data --force` was allowed outside a protected tier and asked about inside one, because `deploy`, the value of an option in a cluster, was taken for the command. The same happened with values after long options (`sudo --user deploy …`), with `timeout -vk 5 10`, `taskset -c 1`, `xargs -rn 1`, `ssh HOST -p 22` and others, with `sudo NAME=value …`, and with a command that has a `-c` of its own (`flock FILE psql -c '…'`). Terraform commands were mostly caught by another check. All are judged by the command that runs now. About 15,000 command lines were run through the real programs (all but `doas`, `caffeinate`, `parallel`, `ssh` and the program `time`) with a stand-in for `terraform`, and each one that ran it was found ([docs/limits.md](docs/limits.md), "Wrappers that are taken apart").
+
 ## v0.12.1 (2026-12-31)
 
 A security fix: a command given to `sh -c` after a lone dash, or after the name of an option in the same cluster, was not judged, and one form was allowed in a protected tier. v0.12.0 and earlier releases are affected (checked back to v0.6.0). Upgrade if your agents can run shell commands. Hooks, configs and trust carry over; [docs/upgrading.md](docs/upgrading.md) says what to check.

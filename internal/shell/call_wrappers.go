@@ -116,68 +116,10 @@ func (a *analyzer) environmentWrapper(c *callCtx) (handled bool) {
 		a.backstop(bn, rest, redirs, cmdSt, st, via, depth)
 		return
 	case "sudo", "doas":
-		// sudo -D DIR and --chdir=DIR run the command in DIR (when sudoers
-		// allows it): the directory is DIR, or unknown when DIR is not.
-		ss := cmdSt
-		for i, w := range rest {
-			t := w.Text
-			if !strings.HasPrefix(t, "-") {
-				break
-			}
-			var dir Word
-			switch {
-			case t == "-D" && i+1 < len(rest):
-				dir = rest[i+1]
-			case strings.HasPrefix(t, "--chdir="):
-				dir = Word{Text: strings.TrimPrefix(t, "--chdir="), Resolved: w.Resolved, Prefix: strings.TrimPrefix(t, "--chdir=")}
-			case strings.HasPrefix(t, "-D") && len(t) > 2 && !strings.HasPrefix(t, "--"):
-				dir = Word{Text: t[2:], Resolved: w.Resolved, Prefix: t[2:]}
-			default:
-				continue
-			}
-			ss = cmdSt.clone()
-			if dir.Resolved {
-				ss.dir = a.dirAbs(ss, dir.Text)
-			} else {
-				ss.dir = ""
-			}
-		}
-		cmd := skipFlags(rest, map[string]bool{"-u": true, "-g": true, "-C": true, "-D": true, "-h": true, "-p": true, "-r": true, "-t": true, "-U": true})
-		if len(cmd) == 0 {
-			// sudo -s, sudo -i and doas -s with no command start a shell,
-			// which reads its commands from standard input (echo 'terraform
-			// destroy' | sudo -s). Without the option nothing runs.
-			for _, w := range rest {
-				t := w.Text
-				if t == "--shell" || t == "--login" || strings.HasPrefix(t, "-") && !strings.HasPrefix(t, "--") && strings.ContainsAny(t, "si") {
-					cmd = []Word{{Text: "sh", Resolved: true, Prefix: "sh"}}
-					break
-				}
-			}
-		}
-		a.call(cmd, redirs, ss, st, append(via, bn), depth+1, in)
+		a.unwrap(c, func(o optReading) { a.sudo(c, o) })
 		return
 	case "su", "runuser":
-		// su [opts] [-] [user [args]] -c 'command line': a login shell (-, -l)
-		// starts in the user's home.
-		child := cmdSt.childState()
-		for i, w := range rest {
-			t := w.Text
-			if t == "-" || t == "-l" || t == "--login" {
-				child.dir = ""
-			}
-			if t == "-c" || t == "--command" || t == "--session-command" {
-				a.reparseIn(rest[i+1:min(i+2, len(rest))], child, via, bn+" -c", depth)
-				return
-			}
-			if v, ok := strings.CutPrefix(t, "--command="); ok {
-				a.reparseIn([]Word{{Text: v, Resolved: w.Resolved, Prefix: v}}, child, via, bn+" -c", depth)
-				return
-			}
-		}
-		record()
-		// Without -c the shell it starts reads standard input.
-		a.call([]Word{{Text: "sh", Resolved: true, Prefix: "sh"}}, redirs, child, st, append(via, bn), depth+1, in)
+		a.su(c)
 		return
 	case "conda", "mamba", "micromamba", "pixi", "uv", "poetry", "pipenv", "hatch", "pdm", "rye":
 		// <tool> run [opts] command... runs the command in the environment.
@@ -252,41 +194,44 @@ func (a *analyzer) processWrapper(c *callCtx) (handled bool) {
 				}
 			}
 		}
-		a.call(skipFlags(rest, map[string]bool{"-a": true}), redirs, cmdSt, st, append(via, bn), depth+1, in)
+		a.unwrap(c, func(o optReading) {
+			a.call(o.rest, redirs, cmdSt, st, append(via, bn), depth+1, in)
+		})
 		return
-	case "nice", "ionice", "stdbuf", "taskset":
-		valued := map[string]bool{"-n": true, "-c": true, "-p": true, "-i": true, "-o": true, "-e": true, "-w": true}
-		r := skipFlags(rest, valued)
-		if bn == "taskset" {
-			if len(r) > 0 {
-				r = r[1:] // CPU mask
-			}
+	case "nice", "ionice", "stdbuf", "taskset", "timeout":
+		skip := 0
+		if bn == "taskset" || bn == "timeout" {
+			skip = 1 // the CPU mask, the duration
 		}
-		a.call(r, redirs, cmdSt, st, append(via, bn), depth+1, in)
+		a.unwrap(c, func(o optReading) {
+			a.call(dropWords(o.rest, skip), redirs, cmdSt, st, append(via, bn), depth+1, in)
+		})
 		return
 	case "flock":
 		// flock [opts] FILE -c 'command line' | flock -c 'command line' FILE |
 		// flock [opts] FILE command...
-		for i, w := range rest {
-			t := w.Text
-			if cmd, ok := strings.CutPrefix(t, "--command="); ok {
-				a.reparseIn([]Word{{Text: cmd, Resolved: w.Resolved, Prefix: cmd}}, cmdSt.childState(), via, "flock -c", depth)
+		line := func(w Word) { a.reparseIn([]Word{w}, cmdSt.childState(), via, "flock -c", depth) }
+		a.unwrap(c, func(o optReading) {
+			if v, ok := o.value("c"); ok {
+				line(v)
 				return
 			}
-			if (t == "-c" || t == "--command" || strings.HasPrefix(t, "-") && !strings.HasPrefix(t, "--") && strings.HasSuffix(t, "c")) && i+1 < len(rest) {
-				a.reparseIn(rest[i+1:i+2], cmdSt.childState(), via, "flock -c", depth)
+			r := dropWords(o.rest, 1)
+			if len(r) == 0 {
 				return
 			}
-		}
-		r := skipFlags(rest, toSet("-w", "--timeout", "-E", "--conflict-exit-code"))
-		if len(r) > 0 {
-			r = r[1:]
-		}
-		if len(r) > 0 && (r[0].Text == "-c" || r[0].Text == "--command") {
-			a.reparseIn(r[1:min(2, len(r))], cmdSt.childState(), via, "flock -c", depth)
-			return
-		}
-		a.call(r, redirs, cmdSt, st, append(via, bn), depth+1, in)
+			if v, ok := strings.CutPrefix(r[0].Text, "--command="); ok {
+				line(Word{Text: v, Resolved: r[0].Resolved, Prefix: v})
+				return
+			}
+			if r[0].Text == "-c" || r[0].Text == "--command" {
+				if len(r) > 1 {
+					line(r[1])
+				}
+				return
+			}
+			a.call(r, redirs, cmdSt, st, append(via, bn), depth+1, in)
+		})
 		return
 	case "repeat":
 		// zsh: repeat N command... runs the command N times, a cd included.
@@ -294,65 +239,122 @@ func (a *analyzer) processWrapper(c *callCtx) (handled bool) {
 			a.call(rest[1:], redirs, cmdSt, st, append(via, "repeat"), depth+1, in)
 			return
 		}
-	case "timeout":
-		r := skipFlags(rest, map[string]bool{"-s": true, "-k": true, "--signal": true, "--kill-after": true})
-		if len(r) > 0 {
-			r = r[1:] // duration
-		}
-		a.call(r, redirs, cmdSt, st, append(via, "timeout"), depth+1, in)
-		return
 	case "env":
 		a.env(rest, redirs, cmdSt, st, via, depth, in)
 		return
 	case "watch":
-		r := skipFlags(rest, map[string]bool{"-n": true, "--interval": true, "-d": false})
-		a.reparse(r, st, via, "watch", depth)
+		a.unwrap(c, func(o optReading) {
+			if o.has("x") {
+				// -x starts the program itself, not sh -c.
+				a.call(o.rest, redirs, cmdSt, st, append(via, bn), depth+1, in)
+				return
+			}
+			a.reparse(o.rest, st, via, "watch", depth)
+		})
 		return
 	case "script":
-		// script [-q] [-c command] file; -c takes the command. The short flag
-		// is often bundled into a cluster, e.g. "script -qc '<cmd>' out".
-		for i, w := range rest {
-			t := w.Text
-			cFlag := t == "-c" || t == "--command" ||
-				(len(t) >= 2 && t[0] == '-' && t[1] != '-' && strings.HasSuffix(t, "c"))
-			if cFlag && i+1 < len(rest) {
-				a.reparse(rest[i+1:i+2], st, via, "script -c", depth)
-				return
+		// script [-q] [-c command] [file]: -c, which may follow the file,
+		// takes the command.
+		found := false
+		readings, unclear := wrapperOptions[bn].readOptions(rest, true)
+		if unclear {
+			a.unclearOption(c)
+		}
+		for _, o := range readings {
+			if v, ok := o.value("c"); ok {
+				a.reparse([]Word{v}, st, via, "script -c", depth)
+				found = true
 			}
 		}
 		// BSD and macOS: script [-adkpqr] [-F pipe] [-t time] file command...
-		// runs the trailing argv in a new pseudo-terminal.
-		if r := skipFlags(rest, map[string]bool{"-F": true, "-t": true, "-T": true}); len(r) > 1 {
-			a.call(r[1:], redirs, cmdSt, st, append(via, "script"), depth+1, in)
+		// runs the trailing argv in a new pseudo-terminal. There -t takes the
+		// next word and -c does not exist.
+		if leading, _ := wrapperOptions[bn].readOptions(rest, false); leading[0].has("c") {
 			return
 		}
-		record()
+		bsd := skipFlags(rest, map[string]bool{"-F": true, "-t": true, "-T": true})
+		if len(bsd) > 1 && !strings.HasPrefix(bsd[1].Text, "-") {
+			child := cmdSt.childState()
+			child.aliases = map[string]string{}
+			a.call(bsd[1:], redirs, child, child, append(via, "script"), depth+1, in)
+			return
+		}
+		if !found {
+			record()
+		}
 		return
 	case "nsenter", "unshare":
 		// nsenter [options] [command ...] and unshare [options] [command
 		// ...]: the trailing argv runs in other namespaces. With none, a
 		// shell is started, which reads standard input.
-		r := skipFlags(rest, map[string]bool{"-t": true, "--target": true, "-S": true, "--setuid": true, "-G": true, "--setgid": true,
-			"--map-user": true, "--map-group": true, "--map-users": true, "--map-groups": true, "--propagation": true,
-			"--kill-child": false, "-R": true, "--root": true, "--wd": true, "--wdns": true, "--mount-proc": false,
-			"--setgroups": true, "--monotonic": true, "--boottime": true, "--load-interp": true})
 		record()
-		if len(r) > 0 {
-			a.call(r, redirs, cmdSt, st, append(via, bn), depth+1, in)
-		} else {
-			a.call([]Word{{Text: "sh", Resolved: true, Prefix: "sh"}}, redirs, cmdSt, st, append(via, bn), depth+1, in)
-		}
+		a.unwrap(c, func(o optReading) {
+			ns := cmdSt
+			if d, ok := o.value("w"); ok && bn == "unshare" {
+				ns = a.startIn(cmdSt, d)
+			}
+			r := o.rest
+			if len(r) == 0 {
+				r = lits("sh")
+			}
+			a.call(r, redirs, ns, st, append(via, bn), depth+1, in)
+		})
 		return
 	case "chroot":
 		// chroot [options] newroot [command ...]; the trailing argv is a
 		// command that runs inside the new root. Skip options and newroot.
-		r := skipFlags(rest, map[string]bool{"--userspec": true, "--groups": true})
-		if len(r) > 1 {
-			a.call(r[1:], redirs, cmdSt, st, append(via, "chroot"), depth+1, in)
-			return
+		ran := false
+		a.unwrap(c, func(o optReading) {
+			if r := dropWords(o.rest, 1); len(r) > 0 {
+				a.call(r, redirs, cmdSt, st, append(via, bn), depth+1, in)
+				ran = true
+			}
+		})
+		if !ran {
+			record()
 		}
-		record()
 		return
 	}
 	return false
+}
+
+// startIn is st with the directory dir, or none that is known when dir is not.
+func (a *analyzer) startIn(st *state, dir Word) *state {
+	s := st.clone()
+	s.dir = ""
+	if dir.Resolved {
+		s.dir = a.dirAbs(st, dir.Text)
+	}
+	return s
+}
+
+// sudo follows sudo and doas: sudo [opts] [NAME=value...] command.
+func (a *analyzer) sudo(c *callCtx, o optReading) {
+	ss := c.cmdSt
+	// sudo -D DIR runs the command in DIR (when sudoers allows it).
+	if d, ok := o.value("D"); ok {
+		ss = a.startIn(ss, d)
+	}
+	cmd := o.rest
+	if c.bn == "sudo" && len(cmd) > 0 && assignment.MatchString(cmd[0].Text) {
+		// Variables for the command, after which more options may follow.
+		k, v, _ := strings.Cut(cmd[0].Text, "=")
+		es := ss.clone()
+		es.vars[k] = value{text: v, ok: cmd[0].Resolved}
+		es.exported[k] = true
+		next := *c
+		next.rest, next.cmdSt = cmd[1:], es
+		a.unwrap(&next, func(more optReading) {
+			more.opts = append(append([]readOpt(nil), o.opts...), more.opts...)
+			a.sudo(&next, more)
+		})
+		return
+	}
+	// sudo -s, sudo -i and doas -s with no command start a shell, which
+	// reads its commands from standard input (echo 'terraform destroy' |
+	// sudo -s). Without the option nothing runs.
+	if len(cmd) == 0 && (o.has("s") || o.has("i")) {
+		cmd = lits("sh")
+	}
+	a.call(cmd, c.redirs, ss, c.st, append(c.via, c.bn), c.depth+1, c.in)
 }
