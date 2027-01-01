@@ -8,48 +8,7 @@ import (
 // The calls below read, as their verb says, and what they print is a
 // credential. Commands that only name one (a key's ID, a secret's name) or
 // store it for a client (aks get-credentials writes the kubeconfig) are not
-// listed.
-
-// awsCredentialReads are the calls whose name does not follow a pattern
-// awsPrintsCredential knows.
-var awsCredentialReads = toSet(
-	"secretsmanager get-secret-value", "secretsmanager batch-get-secret-value",
-	"sts assume-role", "sts assume-role-with-saml", "sts assume-role-with-web-identity", "sts assume-root",
-	"rds generate-db-auth-token", "dsql generate-db-connect-auth-token", "dsql generate-db-connect-admin-auth-token",
-	"iam create-access-key", "iam create-login-profile",
-	"cognito-idp get-tokens-from-refresh-token",
-	"lightsail get-instance-access-details", "storagegateway describe-chap-credentials",
-	"ivs get-stream-key", "ivs batch-get-stream-key",
-	"location describe-key", "appsync list-api-keys", "bedrock-agentcore get-resource-api-key",
-)
-
-// awsNotCredentials are the calls that only look like one.
-var awsNotCredentials = toSet(
-	"iam get-account-password-policy",    // the rules a password must meet
-	"secretsmanager get-random-password", // made up on the spot, no one's yet
-	"waf get-change-token", "waf-regional get-change-token",
-)
-
-// awsPrintsCredential reports an aws call that prints a secret, a password, a
-// token or keys. all is the call's arguments as one string.
-func awsPrintsCredential(svc, op, all string) bool {
-	name := svc + " " + op
-	switch {
-	case awsNotCredentials[name]:
-		return false
-	case awsCredentialReads[name]:
-		return true
-	case svc == "ssm" && (op == "get-parameter" || op == "get-parameters" || op == "get-parameters-by-path" || op == "get-parameter-history"):
-		return strings.Contains(all, "--with-decryption") || abbrevOpt(strings.Fields(all), "--with-decryption", 7)
-	case svc == "apigateway" && (op == "get-api-key" || op == "get-api-keys"):
-		return abbrevOpt(strings.Fields(all), "--include-values", 5)
-	}
-	// get-session-token, get-cluster-credentials, get-login-password and
-	// their like.
-	return strings.HasPrefix(op, "get-") &&
-		(strings.Contains(op, "credentials") || strings.Contains(op, "password") ||
-			strings.HasSuffix(op, "-token") || strings.Contains(op, "-token-for-"))
-}
+// listed. Those of the aws CLI are in rules/aws.json.
 
 // azCredentialReads are az commands whose last word does not say it.
 var azCredentialReads = toSet(

@@ -3,6 +3,7 @@ package classify
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -10,43 +11,55 @@ import (
 	"github.com/Flurit/applygate/internal/shell"
 )
 
-// awsStackTools maps the programs that manage CloudFormation stacks beside
-// the aws CLI to the subcommand that deletes them.
-var awsStackTools = map[string]string{"sam": "delete", "cdk": "destroy", "eksctl": "delete"}
-
-// awsStackPackages maps the npm packages that install cdk to the program.
-var awsStackPackages = map[string]string{"cdk": "cdk", "aws-cdk": "cdk"}
-
-// Options that may come before the subcommand, with and without a value.
-var (
-	awsStackValueOpts = map[string]map[string]bool{
-		"sam": toSet("--profile", "--region", "--config-env", "--config-file", "--stack-name", "--s3-bucket", "--s3-prefix"),
-		"cdk": toSet("--app", "-a", "--build", "--ca-bundle-path", "--context", "-c", "--output", "-o", "--plugin", "-p", "--profile",
-			"--proxy", "--role-arn", "-r", "--concurrency"),
-		"eksctl": toSet("--profile", "-p", "--region", "-r", "--color", "-C", "--verbose", "-v", "--name", "-n", "--config-file", "-f",
-			"--cluster", "--timeout"),
-	}
-	awsStackBoolOpts = map[string]map[string]bool{
-		"sam": toSet("--debug", "--no-prompts", "--save-params", "--info", "--version"),
-		"cdk": toSet("--all", "--asset-metadata", "--ci", "--debug", "--ec2creds", "-i", "--exclusively", "-e", "--force", "-f",
-			"--ignore-errors", "--json", "-j", "--lookups", "--no-lookups", "--no-color", "--notices", "--no-notices", "--path-metadata",
-			"--staging", "--no-staging", "--strict", "--trace", "--verbose", "-v", "-vv", "-vvv", "--version-reporting", "--no-version-reporting"),
-		"eksctl": toSet("--dumpLogs", "-d", "--wait", "-w", "--force", "--approve"),
-	}
-)
+// awsChecks are the checks rules/aws.json names.
+var awsChecks = map[string]check{
+	"admin-policy": func(_ []string, args []shell.Word) string {
+		for _, w := range args {
+			if p := plangate.AdminPolicyIn(w.Text); p != "" {
+				return "grants " + p
+			}
+		}
+		return ""
+	},
+	"admin-document": adminDocumentIn,
+	"admin-document-in-force": func(operands []string, args []shell.Word) string {
+		if !strings.Contains(" "+strings.Join(texts(args), " ")+" ", " --set-as-default ") {
+			return "" // the version is not in force yet
+		}
+		return adminDocumentIn(operands, args)
+	},
+	"open-port": func(_ []string, args []shell.Word) string {
+		if what := opensPort(args); what != "" {
+			return "opens " + what + " to the internet"
+		}
+		return ""
+	},
+	// The destination is the last path, but an option's value may sit among
+	// the paths, so any s3:// word after the source counts.
+	"s3-upload": func(operands []string, _ []shell.Word) string {
+		if len(operands) > 1 && slices.ContainsFunc(operands[1:], func(p string) bool { return strings.HasPrefix(p, "s3://") }) {
+			return "uploads objects"
+		}
+		return ""
+	},
+	"secret-setting": func(operands []string, _ []shell.Word) string {
+		if len(operands) > 0 && isSecretEnv(strings.ToUpper(operands[0])) {
+			return "prints credentials"
+		}
+		return ""
+	},
+}
 
 // awsStackDelete classifies sam delete, cdk destroy (directly or through
 // npx, npm exec, pnpm, yarn or bun) and eksctl delete: they delete the same
 // resources aws cloudformation delete-stack does. Their other subcommands
 // have no rules, and ok is false.
 func awsStackDelete(base Action, name string, args []shell.Word) (Action, bool) {
-	if p, rest, ok := runnerPackage(name, args); ok {
-		name, args = awsStackPackages[p], rest
-	}
-	verb := awsStackTools[name]
-	if verb == "" {
+	tool, args := awsRules.tool(name, args)
+	if tool == nil {
 		return Action{}, false
 	}
+	name = tool.Program
 	one := func(base Action, args []shell.Word) (Action, bool) {
 		a := base
 		a.Engine = "aws"
@@ -57,29 +70,25 @@ func awsStackDelete(base Action, name string, args []shell.Word) (Action, bool) 
 			case !w.Resolved:
 				a.Class, a.Why = Dynamic, name+"'s subcommand is not known when the command is checked"
 				return a, true
-			case awsStackValueOpts[name][w.Text]:
+			case tool.Flags.Value[w.Text]:
 				i++
 			case strings.HasPrefix(w.Text, "-"):
-			case w.Text != verb || asksHelp(args):
+			case w.Text != tool.Delete || asksHelp(args):
 				return Action{}, false
 			default:
-				a.Sub = name + " " + verb
-				a.Class, a.Why = CloudDestructive, name+" "+verb+" deletes stacks and the resources in them"
+				a.Sub = name + " " + tool.Delete
+				a.Class, a.Why = CloudDestructive, a.Sub+" "+tool.Why
 				return a, true
 			}
 		}
 		return Action{}, false
 	}
-	a, ok := bothWays(one, base, args, awsStackValueOpts[name], awsStackBoolOpts[name], 1)
+	a, ok := bothWays(one, base, args, tool.Flags.Value, tool.Flags.Bool, 1)
 	if !ok {
 		return a, false
 	}
 	a.Engine = "aws"
-	flags := []string{"--profile"}
-	if name == "eksctl" {
-		flags = append(flags, "-p")
-	}
-	for _, f := range flags {
+	for _, f := range tool.Profile {
 		if v := flagValue(args, f); v != "" {
 			a.Profile = v
 		}
@@ -87,7 +96,7 @@ func awsStackDelete(base Action, name string, args []shell.Word) (Action, bool) 
 	if a.Profile == "" {
 		a.Profile = a.Env["AWS_PROFILE"]
 	}
-	if f := flagUnresolved(args, flags...); f != "" {
+	if f := flagUnresolved(args, tool.Profile...); f != "" {
 		a.TargetUnknown = name + " " + f + " cannot be resolved statically, so the account it acts on is unknown"
 	}
 	return a, true
@@ -107,37 +116,11 @@ func asksHelp(args []shell.Word) bool {
 	return false
 }
 
-// awsWeakens says how an aws call that deletes nothing opens the account up
-// or blinds it, "" when it does neither as far as its command line shows. A
+// The checks that weaken an account read only what the command line shows. A
 // value the line does not hold (file://policy.json, a variable) is not
-// judged here: the call stays a cloud write.
-func awsWeakens(svc, op string, args []shell.Word) string {
-	switch svc + " " + op {
-	case "cloudtrail stop-logging", "cloudtrail stop-event-data-store-ingestion":
-		return "stops the audit log"
-	case "iam attach-user-policy", "iam attach-role-policy", "iam attach-group-policy",
-		"sso-admin attach-managed-policy-to-permission-set":
-		for _, w := range args {
-			if p := plangate.AdminPolicyIn(w.Text); p != "" {
-				return "grants " + p
-			}
-		}
-	case "iam create-policy-version":
-		if !strings.Contains(" "+strings.Join(texts(args), " ")+" ", " --set-as-default ") {
-			return "" // the version is not in force yet
-		}
-		return adminDocumentIn(args)
-	case "iam put-user-policy", "iam put-role-policy", "iam put-group-policy", "sso-admin put-inline-policy-to-permission-set":
-		return adminDocumentIn(args)
-	case "ec2 authorize-security-group-ingress", "ec2 modify-security-group-rules":
-		if what := opensPort(args); what != "" {
-			return "opens " + what + " to the internet"
-		}
-	}
-	return ""
-}
+// judged: the call stays a cloud write.
 
-func adminDocumentIn(args []shell.Word) string {
+func adminDocumentIn(_ []string, args []shell.Word) string {
 	for _, w := range args {
 		if plangate.AdminDocument(optionValue(w.Text)) {
 			return "grants a policy that allows every action, or every IAM action"

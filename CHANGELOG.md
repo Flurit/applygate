@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The AWS rules are in a data file,** `internal/classify/rules/aws.json`, with no change of verdict. It is the first step towards covering Google Cloud and Azure the same way ([docs/project/provider-rules.md](docs/project/provider-rules.md)).
+
 ## v0.12.1 (2026-12-31)
 
 A security fix: a command given to `sh -c` after a lone dash, or after the name of an option in the same cluster, was not judged, and one form was allowed in a protected tier. v0.12.0 and earlier releases are affected (checked back to v0.6.0). Upgrade if your agents can run shell commands. Hooks, configs and trust carry over; [docs/upgrading.md](docs/upgrading.md) says what to check.

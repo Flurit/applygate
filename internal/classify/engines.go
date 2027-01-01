@@ -430,22 +430,6 @@ func severityRank(c Class) int {
 	return 0
 }
 
-var awsValueOpts = map[string]bool{
-	"--profile": true, "--region": true, "--output": true, "--endpoint-url": true, "--query": true,
-	"--cli-read-timeout": true, "--cli-connect-timeout": true, "--ca-bundle": true, "--color": true, "--cli-binary-format": true,
-}
-
-// Flags that remove protection when present in any AWS call.
-var awsProtectionRemoval = []string{
-	"--no-deletion-protection", "--skip-final-snapshot", "--no-deletion-protection-enabled",
-	"--no-disable-api-termination", "--delete-automated-backups", "--force-delete-without-recovery",
-	"--bypass-governance-retention",
-}
-
-// awsBoolOpts are the aws CLI's global options that take no value.
-var awsBoolOpts = map[string]bool{"--debug": true, "--no-verify-ssl": true, "--no-paginate": true, "--no-sign-request": true,
-	"--no-cli-pager": true, "--cli-auto-prompt": true, "--no-cli-auto-prompt": true}
-
 // helmBoolOpts are helm's global options that take no value.
 var helmBoolOpts = map[string]bool{"--debug": true, "-h": true, "--help": true}
 
@@ -506,7 +490,7 @@ func mergeSet(m map[string]bool, k string) map[string]bool {
 }
 
 func awsArgs(base Action, args []shell.Word) (Action, bool) {
-	a, ok := bothWays(awsArgsOne, base, args, awsValueOpts, awsBoolOpts, 2)
+	a, ok := bothWays(awsArgsOne, base, args, awsRules.Flags.Value, awsRules.Flags.Bool, 2)
 	if f := flagUnresolved(args, "--profile", "--endpoint-url"); f != "" && ok {
 		a.TargetUnknown = "aws " + f + " cannot be resolved statically, so the account it acts on is unknown"
 	}
@@ -526,7 +510,7 @@ func awsArgsOne(base Action, args []shell.Word) (Action, bool) {
 			a.Profile = strings.TrimPrefix(t, "--profile=")
 		}
 		if strings.HasPrefix(t, "--") {
-			if awsValueOpts[t] && len(pos) < 2 {
+			if awsRules.Flags.Value[t] && len(pos) < 2 {
 				i++
 			}
 			continue
@@ -547,60 +531,17 @@ func awsArgsOne(base Action, args []shell.Word) (Action, bool) {
 	svc, op := pos[0], pos[1]
 	a.Sub = svc + " " + op
 	all := strings.Join(texts(args), " ")
-	for _, f := range awsProtectionRemoval {
-		if strings.Contains(" "+all+" ", " "+f+" ") || strings.Contains(all, f+"=") {
-			a.Class, a.Why = CloudDestructive, "aws "+svc+" "+op+" "+f+" removes a safeguard"
-			return a, true
-		}
+	if f := awsRules.safeguardRemoved(all); f != "" {
+		a.Class, a.Why = CloudDestructive, "aws "+a.Sub+" "+f+" removes a safeguard"
+		return a, true
 	}
 	a.S3Object = s3Written(svc, op, pos[2:], args)
 	if obj := remoteStateObject(svc, op, pos[2:], args); obj != "" {
 		a.Class, a.Why = StateSurgery, "aws "+svc+" "+op+" writes or removes "+obj+", a Terraform state object"
 		return a, true
 	}
-	switch {
-	case awsPrintsCredential(svc, op, all):
-		a.Class, a.Why = CredentialAccess, "aws "+svc+" "+op+" prints a secret, token or password into the transcript"
-	case svc == "configure" && (op == "get" && len(pos) > 2 && isSecretEnv(strings.ToUpper(pos[2])) || op == "export-credentials"):
-		a.Class, a.Why = CredentialAccess, "aws configure "+op+" prints credentials"
-	case svc == "configure" && (op == "set" || op == "import" || op == "add-model" || op == "" || op == "sso" || op == "sso-session"):
-		// aws configure set source_profile, role_arn, endpoint_url or keys
-		// re-points a profile: the next call under its name reaches another
-		// account, endpoint or identity. Writing the same file by redirect is
-		// blocked as guard tampering, and so is this.
-		a.Class, a.Engine, a.Why = Tampering, "aws", "aws configure "+op+" rewrites ~/.aws/config or credentials, a guard file: it can re-point a profile at another account"
-	case svc == "configure" || svc == "sts":
-		a.Class, a.Why = ReadOnly, "aws "+svc+" "+op
-	case svc == "s3" && (op == "rb" || op == "rm"):
-		a.Class, a.Why = CloudDestructive, "aws s3 "+op+" deletes buckets or objects"
-	case svc == "s3" && op == "sync" && (strings.Contains(all, "--delete") || abbrevOpt(strings.Fields(all), "--delete", 5)):
-		a.Class, a.Why = CloudDestructive, "aws s3 sync --delete removes objects"
-	case svc == "s3" && op == "mv":
-		a.Class, a.Why = CloudWrite, "aws s3 mv moves objects"
-	case svc == "s3" && op == "cp":
-		// The destination is the last path, but an option's value may sit
-		// among the paths, so any s3:// word after the source counts.
-		if slices.ContainsFunc(pos[min(3, len(pos)):], func(p string) bool { return strings.HasPrefix(p, "s3://") }) {
-			a.Class, a.Why = CloudWrite, "aws s3 cp uploads objects"
-		} else {
-			a.Class, a.Why = ReadOnly, "aws s3 cp downloads objects"
-		}
-	case svc == "s3" && (op == "ls" || op == "presign"):
-		a.Class, a.Why = ReadOnly, "aws s3 "+op
-	case svc == "s3api" && op == "put-bucket-versioning" && strings.Contains(all, "Suspended"):
-		a.Class, a.Why = CloudDestructive, "suspends bucket versioning"
-	case strings.Contains(op, "delete") || hasAnyPrefix(op, "terminate", "remove-", "deregister", "purge", "schedule-key-deletion", "disable-key", "release-", "revoke-", "close-", "leave-", "disassociate-", "cancel-", "reject-"):
-		a.Class, a.Why = CloudDestructive, "aws "+svc+" "+op+" deletes or terminates resources"
-	case awsWeakens(svc, op, args) != "":
-		a.Class, a.Why = SecurityWeakening, "aws "+svc+" "+op+" "+awsWeakens(svc, op, args)
-	case op == "update-kubeconfig" || op == "login":
-		// Write only local client configuration (kubeconfig, SSO token cache).
-		a.Class, a.Why = ReadOnly, "aws "+svc+" "+op+" only updates local client configuration"
-	case hasAnyPrefix(op, "describe", "list", "get", "head", "lookup", "search", "scan", "query", "batch-get", "select", "validate", "estimate", "wait", "help", "filter-", "test-", "simulate-", "decode-", "preview-"):
-		a.Class, a.Why = ReadOnly, "aws "+svc+" "+op+" is read-only"
-	default:
-		a.Class, a.Why = CloudWrite, "aws "+svc+" "+op+" changes resources"
-	}
+	class, why := awsRules.judge(svc, op, all, pos[2:], args)
+	a.Class, a.Why = class, "aws "+a.Sub+" "+why
 	return a, true
 }
 

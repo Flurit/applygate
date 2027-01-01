@@ -1,6 +1,6 @@
 # Design: provider rules as data
 
-Status: proposal, 2026-12-29. Step 1 of the [order of work](#order-of-work) is done; the rest is not built.
+Status: proposed 2026-12-29. Steps 1 and 2 of the [order of work](#order-of-work) are done: the AWS rules are in a data file. The rest is not built.
 
 ## The problem
 
@@ -32,8 +32,8 @@ Most disagreements only cost a prompt: applygate asks about 193 AWS operations a
 In this order; the first match decides:
 
 1. **An exception** for this command.
-2. **A delete verb** anywhere in the command path: `cloud-destructive`.
-3. **A read verb with a credential noun** (`password`, `credentials`, `connection-string`): `credential-access`, which asks in every tier. Each provider has its own nouns: `az storage account keys list` prints keys, `aws kms list-keys` only their IDs.
+2. **A read verb with a credential noun** (`password`, `credentials`, `connection-string`): `credential-access`, which asks in every tier. Each provider has its own nouns: `az storage account keys list` prints keys, `aws kms list-keys` only their IDs.
+3. **A delete verb** anywhere in the command path: `cloud-destructive`.
 4. **A read verb:** `read-only`.
 5. **Anything else,** known or not: `cloud-write`, which asks in a protected tier.
 
@@ -53,29 +53,36 @@ A trial of the last two rules on the full command lists corrected all 25 Azure c
 
 ### 3. The data file
 
-One file per provider, `internal/classify/rules/<provider>.json`, embedded in the binary as the plan rules are. A shortened example:
+One file per provider, `internal/classify/rules/<provider>.json`, embedded in the binary as the plan rules are. [`aws.json`](../../internal/classify/rules/aws.json) is the first; `provider.go` reads it. Shortened:
 
 ```json
 {
-  "programs": ["aws"],
-  "verb": "operation",
-  "target": {"flags": ["--profile"], "env": ["AWS_PROFILE"]},
   "flags": {"value": ["--region", "--output"], "bool": ["--debug", "--no-cli-pager"]},
-  "read": ["describe", "list", "get", "head"],
-  "delete": ["delete", "terminate", "purge", "deregister"],
-  "credential_nouns": ["password", "credentials", "auth-token"],
+  "removes_safeguard": ["--skip-final-snapshot", "--no-deletion-protection"],
   "exceptions": [
-    {"command": "cloudtrail stop-logging", "class": "security-weakening", "why": "stops the audit log"},
-    {"command": "iam get-account-password-policy", "class": "read-only", "why": "prints rules, not a password"},
-    {"command": "ec2 authorize-security-group-ingress", "check": "open-port"}
+    {"commands": ["cloudtrail stop-logging"], "class": "security-weakening", "why": "stops the audit log"},
+    {"commands": ["iam get-account-password-policy"], "class": "read-only", "why": "prints the rules a password must meet, not a password"},
+    {"commands": ["s3 sync"], "flag": "--delete", "shortest": "--del", "class": "cloud-destructive", "why": "--delete removes objects"},
+    {"commands": ["ec2 authorize-security-group-ingress"], "check": "open-port", "class": "security-weakening"}
   ],
-  "tools": {"sam": {"delete": ["delete"]}, "cdk": {"delete": ["destroy"]}, "eksctl": {"delete": ["delete"]}}
+  "credentials": ["get-*password*", "get-*-token"],
+  "harmless_services": ["configure", "sts"],
+  "delete": ["*delete*", "terminate*", "purge*"],
+  "read": ["describe*", "list*", "get*", "head*"],
+  "tools": [{"program": "sam", "delete": "delete", "why": "deletes stacks and the resources in them", "profile": ["--profile"]}]
 }
 ```
 
-- **`exceptions`** are for commands whose verb hides what they do. An entry needs a `why` and a scenario. If the verb already gives the right class, it does not belong here.
-- **`check`** names a Go function, for the few cases that need the arguments read: open ports, admin policies, `az rest --method`, the direction of `aws s3 cp`, Terraform state objects.
+- **Verbs** are patterns of an operation's name, where `*` stands for any text.
+- **`exceptions`** are for commands whose verb hides what they do, or whose message should say more than the verb can. They are tried in order. `flag` (with the shortest abbreviation the CLI accepts) and `text` limit one to calls that carry them. An entry needs a `why` and a test.
+- **`check`** names a Go function, for the few cases that need the arguments read: open ports, admin policies, `az rest --method`, the direction of `aws s3 cp`. It also gives the message.
+- **`removes_safeguard`** are flags that turn a protection off. They decide before anything else.
+- **`harmless_services`** change nothing in the account, whatever the verb.
 - **`tools`** are the provider's smaller programs, which share its target and tiers.
+
+A file with an unknown key, class or check, or an entry with no `why`, fails the tests and stops the program at start.
+
+Still in Go for AWS: which option names the account, and Terraform state objects in S3. How a target is found moves to the file with step 3, when a second provider shows what the two share, and so does the `verb` style of section 2.
 
 Shell parsing, wrappers, tiers and verdicts stay in Go and do not change. These files are part of the release: a repository cannot edit them.
 
@@ -107,7 +114,7 @@ Commands say what a tool was asked to do; a Terraform plan says what will happen
 Each step is a pull request of its own.
 
 1. **Fix the wrong verdicts (done):** the Azure verb rule and credential reads on all three. This changes verdicts.
-2. **Move AWS to the data file, with no verdict change.** The proof is the same verdict before and after on all 19,545 operations and every scenario.
+2. **Move AWS to the data file, with no verdict change (done).** The old and new code gave the same verdict on all 19,545 operations, on 2.5 million generated commands (made-up operations, options, abbreviations, `sam`, `cdk` and `eksctl` calls) and on every scenario. Seven messages changed their wording.
 3. **Move Google Cloud and Azure** the same way.
 4. **Add the scheduled check.**
 5. **Add the missing exceptions, smaller tools and plan rules,** Google Cloud first, then Azure.
