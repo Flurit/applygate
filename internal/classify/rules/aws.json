@@ -1,0 +1,145 @@
+{
+  "comment": "How commands of the AWS command-line tools are judged. Data, not code: docs/project/provider-rules.md says how the parts fit together. A pattern is an operation's name, where * stands for any text. The first rule that fits decides: removes_safeguard, exceptions, credentials, harmless_services, delete, read, and a change for everything else.",
+  "flags": {
+    "value": [
+      "--profile", "--region", "--output", "--endpoint-url", "--query", "--cli-read-timeout", "--cli-connect-timeout",
+      "--ca-bundle", "--color", "--cli-binary-format"
+    ],
+    "bool": [
+      "--debug", "--no-verify-ssl", "--no-paginate", "--no-sign-request", "--no-cli-pager", "--cli-auto-prompt",
+      "--no-cli-auto-prompt"
+    ]
+  },
+  "removes_safeguard": [
+    "--no-deletion-protection", "--skip-final-snapshot", "--no-deletion-protection-enabled", "--no-disable-api-termination",
+    "--delete-automated-backups", "--force-delete-without-recovery", "--bypass-governance-retention"
+  ],
+  "exceptions": [
+    {
+      "commands": [
+        "secretsmanager get-secret-value", "secretsmanager batch-get-secret-value",
+        "sts assume-role", "sts assume-role-with-saml", "sts assume-role-with-web-identity", "sts assume-root",
+        "rds generate-db-auth-token", "dsql generate-db-connect-auth-token", "dsql generate-db-connect-admin-auth-token",
+        "iam create-access-key", "iam create-login-profile",
+        "cognito-idp get-tokens-from-refresh-token",
+        "lightsail get-instance-access-details", "storagegateway describe-chap-credentials",
+        "ivs get-stream-key", "ivs batch-get-stream-key",
+        "location describe-key", "appsync list-api-keys", "bedrock-agentcore get-resource-api-key"
+      ],
+      "class": "credential-access",
+      "why": "prints a secret, token or password into the transcript"
+    },
+    {
+      "commands": ["ssm get-parameter", "ssm get-parameters", "ssm get-parameters-by-path", "ssm get-parameter-history"],
+      "flag": "--with-decryption", "shortest": "--with-",
+      "class": "credential-access",
+      "why": "prints a secret, token or password into the transcript"
+    },
+    {
+      "commands": ["apigateway get-api-key", "apigateway get-api-keys"],
+      "flag": "--include-values", "shortest": "--inc",
+      "class": "credential-access",
+      "why": "prints a secret, token or password into the transcript"
+    },
+    {"commands": ["iam get-account-password-policy"], "class": "read-only", "why": "prints the rules a password must meet, not a password"},
+    {"commands": ["secretsmanager get-random-password"], "class": "read-only", "why": "makes up a password that nothing uses yet"},
+    {"commands": ["waf get-change-token", "waf-regional get-change-token"], "class": "read-only", "why": "prints a token that only orders changes"},
+
+    {"commands": ["configure export-credentials"], "class": "credential-access", "why": "prints credentials"},
+    {"commands": ["configure get"], "check": "secret-setting", "class": "credential-access"},
+    {
+      "commands": ["configure set", "configure import", "configure add-model", "configure sso", "configure sso-session", "configure "],
+      "class": "guard-tampering",
+      "why": "rewrites ~/.aws/config or credentials, a guard file: it can re-point a profile at another account"
+    },
+
+    {"commands": ["s3 rb", "s3 rm"], "class": "cloud-destructive", "why": "deletes buckets or objects"},
+    {"commands": ["s3 sync"], "flag": "--delete", "shortest": "--del", "class": "cloud-destructive", "why": "--delete removes objects"},
+    {"commands": ["s3 mv"], "class": "cloud-write", "why": "moves objects"},
+    {"commands": ["s3 cp"], "check": "s3-upload", "class": "cloud-write"},
+    {"commands": ["s3 cp"], "class": "read-only", "why": "downloads objects"},
+    {"commands": ["s3 ls", "s3 presign"], "class": "read-only", "why": "is read-only"},
+    {"commands": ["s3api put-bucket-versioning"], "text": "Suspended", "class": "cloud-destructive", "why": "suspends bucket versioning"},
+
+    {
+      "commands": ["cloudtrail stop-logging", "cloudtrail stop-event-data-store-ingestion"],
+      "class": "security-weakening",
+      "why": "stops the audit log"
+    },
+    {
+      "commands": [
+        "iam attach-user-policy", "iam attach-role-policy", "iam attach-group-policy",
+        "sso-admin attach-managed-policy-to-permission-set"
+      ],
+      "check": "admin-policy",
+      "class": "security-weakening"
+    },
+    {
+      "commands": ["iam put-user-policy", "iam put-role-policy", "iam put-group-policy", "sso-admin put-inline-policy-to-permission-set"],
+      "check": "admin-document",
+      "class": "security-weakening"
+    },
+    {"commands": ["iam create-policy-version"], "check": "admin-document-in-force", "class": "security-weakening"},
+    {
+      "commands": ["ec2 authorize-security-group-ingress", "ec2 modify-security-group-rules"],
+      "check": "open-port",
+      "class": "security-weakening"
+    },
+
+    {"commands": ["* login", "* update-kubeconfig"], "class": "read-only", "why": "only updates local client configuration"}
+  ],
+  "credentials": ["get-*credentials*", "get-*password*", "get-token", "get-*-token", "get-token-for-*", "get-*-token-for-*"],
+  "harmless_services": ["configure", "sts"],
+  "delete": [
+    "*delete*", "terminate*", "remove-*", "deregister*", "purge*", "schedule-key-deletion*", "disable-key*", "release-*",
+    "revoke-*", "close-*", "leave-*", "disassociate-*", "cancel-*", "reject-*"
+  ],
+  "read": [
+    "describe*", "list*", "get*", "head*", "lookup*", "search*", "scan*", "query*", "batch-get*", "select*", "validate*",
+    "estimate*", "wait*", "help*", "filter-*", "test-*", "simulate-*", "decode-*", "preview-*"
+  ],
+  "tools": [
+    {
+      "program": "sam",
+      "delete": "delete",
+      "why": "deletes stacks and the resources in them",
+      "profile": ["--profile"],
+      "flags": {
+        "value": ["--profile", "--region", "--config-env", "--config-file", "--stack-name", "--s3-bucket", "--s3-prefix"],
+        "bool": ["--debug", "--no-prompts", "--save-params", "--info", "--version"]
+      }
+    },
+    {
+      "program": "cdk",
+      "packages": ["cdk", "aws-cdk"],
+      "delete": "destroy",
+      "why": "deletes stacks and the resources in them",
+      "profile": ["--profile"],
+      "flags": {
+        "value": [
+          "--app", "-a", "--build", "--ca-bundle-path", "--context", "-c", "--output", "-o", "--plugin", "-p", "--profile", "--proxy",
+          "--role-arn", "-r", "--concurrency"
+        ],
+        "bool": [
+          "--all", "--asset-metadata", "--ci", "--debug", "--ec2creds", "-i", "--exclusively", "-e", "--force", "-f",
+          "--ignore-errors", "--json", "-j", "--lookups", "--no-lookups", "--no-color", "--notices", "--no-notices",
+          "--path-metadata", "--staging", "--no-staging", "--strict", "--trace", "--verbose", "-v", "-vv", "-vvv",
+          "--version-reporting", "--no-version-reporting"
+        ]
+      }
+    },
+    {
+      "program": "eksctl",
+      "delete": "delete",
+      "why": "deletes stacks and the resources in them",
+      "profile": ["--profile", "-p"],
+      "flags": {
+        "value": [
+          "--profile", "-p", "--region", "-r", "--color", "-C", "--verbose", "-v", "--name", "-n", "--config-file", "-f", "--cluster",
+          "--timeout"
+        ],
+        "bool": ["--dumpLogs", "-d", "--wait", "-w", "--force", "--approve"]
+      }
+    }
+  ]
+}

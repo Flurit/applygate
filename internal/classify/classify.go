@@ -649,7 +649,7 @@ func invocation(inv shell.Invocation, opt Options) []Action {
 		}
 	}
 	// sam, cdk and eksctl delete CloudFormation stacks and what is in them.
-	if !inv.Followed || awsStackTools[name] != "" {
+	if !inv.Followed || awsRules.runs(name) {
 		if a, ok := awsStackDelete(base, name, args); ok {
 			return append(out, a)
 		}
